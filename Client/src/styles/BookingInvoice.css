@@ -1,0 +1,113 @@
+/* --- Invoice Internal Layout --- */
+.booking-invoice {
+  padding: 0.5rem 0;
+  color: var(--text-dark);
+  animation: fadeIn 0.3s ease-in;
+}
+
+.invoice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Styling the rows as key-value pairs */
+.invoice-body p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+  padding: 1rem 0;
+  border-bottom: 1px dashed #e2e8f0; /* Soft dashed line for a "receipt" feel */
+}
+
+.invoice-body p span {
+  color: var(--text-light);
+  font-weight: 500;
+  font-size: 0.95rem;
+}
+
+.invoice-body p strong {
+  font-weight: 700;
+  color: var(--text-dark);
+  text-align: right;
+}
+
+/* Total Amount specific styling */
+.invoice-body p:last-of-type {
+  border-bottom: none;
+  margin-top: 1rem;
+  padding: 1.5rem 0;
+  background: #f8fafc; /* Slight highlight for the total row */
+  margin-left: -2rem; /* Pull back against parent padding */
+  margin-right: -2rem;
+  padding-left: 2rem;
+  padding-right: 2rem;
+}
+
+/* --- Action Button --- */
+.invoice-actions {
+  margin-top: 2rem;
+}
+
+.invoice-actions button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: #ffffff;
+  border: none;
+  padding: 1.1rem;
+  border-radius: var(--radius-md);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+}
+
+.invoice-actions button:hover {
+  background: var(--primary-dark);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(37, 99, 235, 0.3);
+}
+
+.invoice-actions button:active {
+  transform: translateY(0);
+}
+
+/* Loader Styling */
+.invoice-loader {
+  padding: 3rem;
+  text-align: center;
+  color: var(--text-light);
+  font-weight: 600;
+  font-style: italic;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Animation for entering data */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive tweaks */
+@media (max-width: 480px) {
+  .invoice-body p {
+    font-size: 0.85rem;
+  }
+  .invoice-body p strong {
+    max-width: 60%; /* Prevents text wrap issues on tiny screens */
+  }
+}

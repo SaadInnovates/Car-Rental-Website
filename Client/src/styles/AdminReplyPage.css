@@ -1,0 +1,146 @@
+.admin-reply-page {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #eef2ff, #f8fafc);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+.reply-card {
+  background: #ffffff;
+  width: 100%;
+  max-width: 620px;
+  padding: 32px;
+  border-radius: 16px;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.12),
+    0 4px 10px rgba(15, 23, 42, 0.06);
+  animation: fadeUp 0.4s ease-out;
+}
+
+/* Brand / Header */
+.brand {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #2563eb;
+  text-align: center;
+  margin-bottom: 8px;
+  letter-spacing: -0.5px;
+}
+
+/* Ticket Info */
+.ticket-info {
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 24px;
+}
+
+.ticket-info strong {
+  color: #1e293b;
+}
+
+.ticket-message {
+  background: #eef2ff;
+  padding: 14px;
+  border-radius: 10px;
+  margin-top: 10px;
+  color: #334155;
+  line-height: 1.6;
+}
+
+/* Textarea */
+textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  resize: vertical;
+  margin-bottom: 20px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+}
+
+/* Send Button */
+.send-btn {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.send-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+}
+
+.send-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.send-btn:disabled {
+  background: linear-gradient(135deg, #93c5fd, #bfdbfe);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Success Message */
+.success-box {
+  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  padding: 16px;
+  border-radius: 12px;
+  color: #166534;
+  text-align: center;
+  font-weight: 600;
+  margin-top: 20px;
+}
+
+/* Footer */
+footer {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+/* Animation */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Mobile Optimization */
+@media (max-width: 480px) {
+  .reply-card {
+    padding: 24px;
+    border-radius: 14px;
+  }
+
+  .brand {
+    font-size: 1.2rem;
+  }
+}

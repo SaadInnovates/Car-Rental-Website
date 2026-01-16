@@ -1,0 +1,138 @@
+/* --- Top Banner --- */
+.top-banner {
+  background: var(--primary-color);
+  color: white;
+  text-align: center;
+  padding: 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.top-banner a {
+  color: white;
+  text-decoration: none;
+}
+
+/* --- Main Navigation Bar --- */
+.main-navbar {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid #eee;
+  padding: 12px 0;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+
+.main-navbar .container-fluid {
+  overflow: visible !important; /* Crucial: Allows dropdown to float outside container */
+  padding-right: 25px;
+}
+
+.turo-logo {
+  font-weight: 800;
+  letter-spacing: -1px;
+  font-size: 1.5rem;
+  color: var(--primary-color);
+}
+
+.why-choose-btn {
+  font-weight: 600;
+  color: var(--text-dark);
+  border-radius: 20px;
+  padding: 8px 20px;
+  transition: var(--transition);
+}
+
+.why-choose-btn:hover {
+  background: var(--bg-light);
+}
+
+/* --- Dropdown Trigger --- */
+.dropdown {
+  position: relative;
+  margin-right: 20px; /* Moves the whole menu away from the screen edge */
+}
+
+.icon-button {
+  border: 1px solid #ddd;
+  background: white;
+  padding: 8px 16px;
+  border-radius: 30px;
+  transition: var(--transition);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.menu-icon {
+  font-size: 1.1rem;
+}
+.user-icon {
+  font-size: 1.7rem;
+  color: #666;
+}
+
+/* --- Dropdown Menu (The Modern Pop-over) --- */
+.dropdown-menu.show {
+  display: block;
+  position: absolute;
+  right: 0; /* Fixes PC overflow: Aligns menu to right of button */
+  left: auto; /* Clears default Bootstrap left-alignment */
+  top: calc(100% + 12px);
+  min-width: 260px;
+  border: none;
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12) !important;
+  padding: 10px 0;
+  z-index: 1100;
+}
+
+.dropdown-item {
+  padding: 10px 20px;
+  font-weight: 500;
+  color: var(--text-dark);
+  transition: background 0.2s;
+}
+
+.dropdown-item:hover {
+  background-color: var(--bg-light);
+  color: var(--primary-color);
+}
+
+/* --- RESPONSIVENESS --- */
+
+@media (max-width: 991px) {
+  .why-choose-btn {
+    display: none;
+  } /* Clean up middle of nav on tablets */
+  .turo-logo {
+    font-size: 1.2rem;
+  }
+}
+
+@media (max-width: 575px) {
+  .dropdown {
+    margin-right: 5px;
+  } /* Reduce margin on small screens */
+
+  .dropdown-menu.show {
+    width: 92vw; /* Responsive width for mobile */
+    position: fixed !important;
+    left: 4% !important;
+    right: 4% !important;
+    top: 80px !important;
+    max-height: 75vh;
+    overflow-y: auto; /* Scroll inside menu if list is long */
+  }
+
+  .dropdown-item {
+    white-space: normal; /* Wraps text to prevent horizontal menu scroll */
+    padding: 14px 20px; /* Larger touch targets */
+  }
+}

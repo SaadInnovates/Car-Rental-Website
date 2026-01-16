@@ -1,0 +1,186 @@
+/* --- Variables --- */
+:root {
+  --card-radius: 12px;
+  --transition-smooth: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.car-cards-section {
+  padding: 80px 0;
+  background: #ffffff;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 30px;
+  padding: 0 15px;
+}
+
+.section-title {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin-bottom: 0;
+}
+
+/* --- Navigation Arrows (Modern Glass Style) --- */
+.navigation-arrows {
+  display: flex;
+  gap: 12px;
+}
+
+.nav-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #e0e0e0;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  color: var(--text-dark);
+}
+
+.nav-btn:hover {
+  background: var(--text-dark);
+  color: white;
+  border-color: var(--text-dark);
+  transform: scale(1.05);
+}
+
+/* --- Scroll Container --- */
+.horizontal-scroll-container {
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  padding: 10px 15px 40px 15px;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+
+.horizontal-scroll-container::-webkit-scrollbar {
+  display: none;
+}
+
+/* --- Modern Car Card --- */
+.car-card {
+  min-width: 320px;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  background: transparent; /* Remove heavy background */
+  border: none; /* Remove border for a cleaner look */
+  border-radius: var(--card-radius);
+  transition: var(--transition-smooth);
+}
+
+.car-image {
+  width: 100%;
+  aspect-ratio: 16 / 10; /* Modern photographic ratio */
+  overflow: hidden;
+  border-radius: var(--card-radius);
+  margin-bottom: 15px;
+}
+
+.car-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s ease;
+}
+
+.car-card:hover .car-image img {
+  transform: scale(1.08); /* Sophisticated zoom effect */
+}
+
+.car-details {
+  padding: 5px 0;
+}
+
+.car-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin-bottom: 4px;
+}
+
+.rating-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.rating {
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.rating i {
+  color: var(--primary-color);
+  font-size: 0.8rem;
+}
+
+.pricing {
+  font-size: 1rem;
+}
+
+.price {
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: var(
+    --text-dark
+  ); /* Modern UI uses dark text for price, accent for badges */
+}
+
+.per-day {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 0.9rem;
+}
+
+/* --- Badge for New Listings --- */
+.new-listing {
+  background: #e8f5e9;
+  color: #2e7d32;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* --- RESPONSIVENESS --- */
+
+@media (max-width: 768px) {
+  .car-cards-section {
+    padding: 40px 0;
+  }
+
+  .section-title {
+    font-size: 1.5rem;
+  }
+
+  .navigation-arrows {
+    display: none; /* Mobile users swipe */
+  }
+
+  .car-card {
+    min-width: 280px;
+  }
+}
+
+@media (max-width: 480px) {
+  .car-card {
+    min-width: 85vw; /* User sees the edge of the next card */
+  }
+
+  .car-name {
+    font-size: 1.05rem;
+  }
+}

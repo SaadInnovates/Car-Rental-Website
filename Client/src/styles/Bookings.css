@@ -1,0 +1,187 @@
+/* ===== Bookings.css - Mobile First ===== */
+.booking-widget {
+  background-color: #fff;
+  border-radius: 12px;
+  padding: 1.2rem;
+  width: 100%;
+  max-width: 100%;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  margin-bottom: 1rem;
+}
+
+.booking-widget h3 {
+  font-size: 1.2rem;
+  margin-bottom: 1.2rem;
+  color: #333;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* ===== DateRangePicker Scrollable Container ===== */
+.date-range-container {
+  display: flex;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch; /* smooth scroll on iOS */
+  gap: 0.5rem;
+  margin-bottom: 1.2rem;
+  padding-bottom: 0.5rem;
+}
+
+/* Optional: hide scrollbar */
+.date-range-container::-webkit-scrollbar {
+  display: none;
+}
+.date-range-container {
+  scrollbar-width: none; /* Firefox */
+}
+
+/* Each month fixed width */
+.rdrCalendarWrapper {
+  flex: 0 0 300px; /* adjust width for smooth scrolling */
+  min-width: 300px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  font-size: 0.85rem;
+}
+
+/* Stack months horizontally */
+.rdrMonths {
+  flex-direction: row !important;
+  gap: 1rem;
+}
+
+/* Month padding */
+.rdrMonth {
+  padding: 0.5rem !important;
+}
+
+/* Weekday styling */
+.rdrWeekDay {
+  font-size: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+/* Day styling */
+.rdrDay {
+  height: 36px !important;
+  font-size: 0.85rem;
+}
+
+/* Highlight selected days */
+.rdrDayToday {
+  border: 2px solid #ff5a5f !important;
+  color: #ff5a5f !important;
+  font-weight: 600;
+}
+
+.rdrDay.rdrStartEdge,
+.rdrDay.rdrEndEdge {
+  background-color: #ff5a5f !important;
+  color: #fff !important;
+  font-weight: 600;
+}
+
+.rdrDay.rdrInRange {
+  background-color: rgba(255, 90, 95, 0.15) !important;
+}
+
+/* ===== Booking Summary ===== */
+.booking-summary {
+  border-top: 1px solid #eee;
+  padding-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+  font-size: 0.9rem;
+  color: #555;
+  align-items: center;
+}
+
+.summary-row.total {
+  font-weight: 600;
+  font-size: 1rem;
+  border-top: 1px solid #eee;
+  padding-top: 0.8rem;
+  margin-top: 0.8rem;
+  color: #000;
+}
+
+/* Messages */
+.booking-message {
+  padding: 0.8rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.booking-message.error {
+  background-color: #ffe6e6;
+  color: #c0392b;
+}
+
+.booking-message.success {
+  background-color: #e6f7e6;
+  color: #27ae60;
+}
+
+/* Button */
+.book-now-button {
+  width: 100%;
+  padding: 1rem;
+  background-color: #ff5a5f;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: background-color 0.2s;
+  margin-top: 0.5rem;
+}
+
+.book-now-button:hover:not(:disabled) {
+  background-color: #e14e52;
+}
+
+.book-now-button:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}
+
+/* Tablet */
+@media (min-width: 768px) {
+  .booking-widget {
+    padding: 1.5rem;
+  }
+
+  .booking-widget h3 {
+    font-size: 1.3rem;
+  }
+
+  /* On tablet, show months side by side (2 or more) */
+  .rdrMonths {
+    flex-direction: row !important;
+  }
+
+  .rdrMonth {
+    flex: 0 0 320px;
+    min-width: 320px;
+  }
+}
+
+/* Very small screens */
+@media (max-width: 320px) {
+  .rdrCalendarWrapper {
+    min-width: 260px;
+  }
+
+  .rdrDay {
+    height: 32px !important;
+    font-size: 0.8rem;
+  }
+}

@@ -1,0 +1,28 @@
+.add-car-page {
+  max-width: 900px;
+  margin: 48px auto;
+  padding: 24px;
+}
+
+.add-car-page h1 {
+  font-size: 36px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.add-car-page .hint {
+  font-size: 15px;
+  color: #6b7280;
+  margin-bottom: 28px;
+}
+
+/* MOBILE */
+@media (max-width: 640px) {
+  .add-car-page {
+    margin: 24px auto;
+  }
+
+  .add-car-page h1 {
+    font-size: 28px;
+  }
+}

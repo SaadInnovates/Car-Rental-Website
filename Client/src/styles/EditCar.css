@@ -1,0 +1,22 @@
+.edit-car-page {
+  max-width: 1100px;
+  margin: 48px auto;
+  padding: 24px;
+}
+
+.edit-car-page h1 {
+  font-size: 36px;
+  font-weight: 700;
+  margin-bottom: 24px;
+}
+
+/* MOBILE */
+@media (max-width: 640px) {
+  .edit-car-page {
+    margin: 24px auto;
+  }
+
+  .edit-car-page h1 {
+    font-size: 28px;
+  }
+}

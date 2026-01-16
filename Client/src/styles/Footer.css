@@ -1,0 +1,80 @@
+/* Footer.css */
+.main-footer {
+  background: var(--bg-light);
+  border-top: 1px solid #eee;
+  color: var(--text-dark);
+}
+
+.footer-brand {
+  font-weight: 800;
+  color: var(--primary-color);
+  margin-bottom: 1rem;
+}
+
+.footer-link {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: var(--transition);
+  display: inline-block;
+  margin-bottom: 8px;
+}
+
+.footer-link:hover {
+  color: var(--primary-color);
+  padding-left: 5px;
+}
+
+.social-icon {
+  font-size: 1.5rem;
+  margin-right: 15px;
+  color: var(--text-muted);
+  transition: var(--transition);
+}
+
+.social-icon:hover {
+  color: var(--primary-color);
+}
+
+.footer-divider {
+  border-color: #ddd;
+}
+
+.copyright-text {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Footer.css - Responsive Additions */
+
+@media (max-width: 991px) {
+  .footer-heading {
+    margin-top: 20px;
+  }
+}
+
+@media (max-width: 768px) {
+  .main-footer {
+    text-align: center; /* Center text for mobile aesthetics */
+  }
+
+  .social-icons {
+    justify-content: center;
+    display: flex;
+    margin-bottom: 25px;
+  }
+
+  .footer-link {
+    display: block;
+    padding: 10px 0; /* Larger tap targets */
+  }
+
+  .footer-link:hover {
+    padding-left: 0; /* Remove the slide-in effect on mobile */
+    color: var(--primary-color);
+  }
+
+  .copyright-text {
+    text-align: center;
+    margin-top: 15px;
+  }
+}

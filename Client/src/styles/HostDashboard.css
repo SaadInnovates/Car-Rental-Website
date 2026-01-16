@@ -1,0 +1,318 @@
+/* ================= BASE ================= */
+.host-dashboard {
+  padding: 24px;
+  background: #f6f8fb;
+  min-height: 100vh;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color: #333;
+  transition: background 0.3s ease;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0 0 12px 0;
+  color: #1f1f1f;
+}
+
+p {
+  margin: 4px 0;
+}
+
+.welcome-text {
+  margin-bottom: 24px;
+  color: #555;
+  font-size: 14px;
+}
+
+/* ================= SUMMARY ================= */
+.summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+  margin-bottom: 36px;
+}
+
+.summary-card {
+  background: #ffffff;
+  padding: 22px;
+  border-radius: 14px;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.summary-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.08);
+}
+
+.summary-card h3 {
+  font-size: 14px;
+  color: #777;
+  margin-bottom: 6px;
+}
+
+.summary-card span {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.summary-card.earnings {
+  background: linear-gradient(135deg, #e8f6f0, #f6fffb);
+}
+
+/* ================= SECTIONS ================= */
+.section {
+  margin-bottom: 44px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+/* ================= CAR GRID ================= */
+.cars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 22px;
+}
+
+.car-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.06);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.car-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.08);
+}
+
+.car-card h3 {
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+
+.car-card p {
+  color: #666;
+  font-size: 14px;
+}
+
+.price {
+  font-weight: 700;
+  font-size: 16px;
+  margin: 8px 0;
+}
+
+/* ================= STATUS BADGES ================= */
+.status-badge {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  transition: all 0.2s ease;
+}
+
+.status-badge.active {
+  background: #e6f7ee;
+  color: #1f9254;
+}
+
+.status-badge.paused {
+  background: #fff1f0;
+  color: #cf1322;
+}
+
+/* ================= CARD ACTIONS ================= */
+.card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ================= BOOKINGS ================= */
+.booking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.booking-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.06);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.booking-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+}
+
+.booking-card strong {
+  font-size: 15px;
+}
+
+.booking-right {
+  text-align: right;
+}
+
+.booking-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.status {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.status.pending {
+  color: #d46b08;
+}
+
+.status.approved {
+  color: #1f9254;
+}
+
+.status.rejected {
+  color: #cf1322;
+}
+
+/* ================= BLOCK DATES ================= */
+.block-dates-section {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 22px;
+  margin-top: 26px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.06);
+}
+
+.block-dates-section h3 {
+  margin-bottom: 14px;
+  font-size: 16px;
+}
+
+.react-datepicker-wrapper {
+  margin-right: 12px;
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+/* ================= BLOCKED DATES ================= */
+.blocked-dates-card {
+  margin-top: 20px;
+  padding: 16px;
+  background: #f8fafc;
+  border-radius: 14px;
+}
+
+.blocked-dates-card h4 {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.date-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.date-chip {
+  padding: 6px 14px;
+  background: #eef1f6;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.date-chip:hover {
+  background: #d6dbe5;
+  transform: translateY(-2px);
+}
+
+/* ================= BUTTONS ================= */
+.btn {
+  padding: 8px 14px;
+  border: none;
+  cursor: pointer;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: background 0.2s ease, transform 0.1s ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+
+.btn.primary {
+  background: #007bff;
+  color: #fff;
+}
+
+.btn.secondary {
+  background: #eef1f6;
+  color: #333;
+}
+
+.btn.warning {
+  background: #fff7e6;
+  color: #ad6800;
+}
+
+.btn.danger {
+  background: #fff1f0;
+  color: #cf1322;
+}
+
+.btn.success {
+  background: #e6f7ee;
+  color: #1f9254;
+}
+
+/* ================= CHART ================= */
+.chart-container {
+  background: #ffffff;
+  padding: 22px;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.06);
+  max-width: 900px;
+  margin-bottom: 24px;
+}
+
+/* ================= RESPONSIVE IMPROVEMENTS ================= */
+@media (max-width: 768px) {
+  .cars-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+
+  .summary-cards {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+
+  .block-dates-section {
+    padding: 16px;
+  }
+
+  .react-datepicker-wrapper {
+    display: block;
+    margin-bottom: 12px;
+  }
+}

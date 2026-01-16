@@ -1,0 +1,78 @@
+.become-host-container {
+  max-width: 900px;
+  margin: 50px auto;
+  padding: 30px 20px;
+  text-align: center;
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+}
+
+.become-host-container h1 {
+  font-size: 2.5rem;
+  margin-bottom: 15px;
+  color: #111827;
+}
+
+.become-host-container h2 {
+  font-size: 2rem;
+  margin-bottom: 10px;
+  color: #111827;
+}
+
+.become-host-container p {
+  font-size: 1.1rem;
+  margin-bottom: 25px;
+  color: #4b5563;
+}
+
+.benefits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.benefit {
+  flex: 1 1 250px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  background-color: #f9fafb;
+  border-radius: 10px;
+  font-size: 1rem;
+  color: #374151;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.benefit i {
+  font-size: 1.8rem;
+  color: #3b82f6;
+}
+
+.benefit:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+}
+
+.become-host-btn {
+  padding: 12px 30px;
+  font-size: 1.1rem;
+  border-radius: 8px;
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+.become-host-btn:hover {
+  background-color: #2563eb;
+  transform: translateY(-2px);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .benefits {
+    flex-direction: column;
+    align-items: center;
+  }
+}

@@ -1,0 +1,145 @@
+/* HostProfile.css - Mobile First */
+.host-profile {
+  background: #fff;
+  padding: 1.2rem;
+  border-radius: 12px;
+  margin-top: 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.host-header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.host-avatar {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #f0f0f0;
+}
+
+.host-info h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0.3rem;
+  color: #333;
+}
+
+.host-location {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #666;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+.host-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  font-size: 0.8rem;
+  color: #555;
+  margin-top: 0.5rem;
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: #f7f7f7;
+  padding: 0.3rem 0.6rem;
+  border-radius: 6px;
+}
+
+.stat-item.verified {
+  color: #4caf50;
+  background: #e8f5e9;
+}
+
+.host-bio {
+  margin-top: 1rem;
+  line-height: 1.6;
+  font-size: 0.9rem;
+  color: #444;
+  padding-top: 1rem;
+  border-top: 1px solid #eee;
+}
+
+.contact-host-btn {
+  margin-top: 1.2rem;
+  width: 100%;
+  padding: 0.9rem;
+  border-radius: 10px;
+  background: #000;
+  color: #fff;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: background 0.2s;
+}
+
+.contact-host-btn:hover {
+  background: #333;
+}
+
+/* Verification Badges */
+.verification-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: #e3f2fd;
+  color: #1976d2;
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.badge i {
+  font-size: 0.8rem;
+}
+
+/* Tablet */
+@media (min-width: 768px) {
+  .host-profile {
+    padding: 1.5rem;
+  }
+
+  .host-avatar {
+    width: 80px;
+    height: 80px;
+  }
+
+  .host-info h3 {
+    font-size: 1.2rem;
+  }
+
+  .host-stats {
+    gap: 1rem;
+    font-size: 0.85rem;
+  }
+}
+
+/* Small Mobile */
+@media (max-width: 360px) {
+  .host-header {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.8rem;
+  }
+
+  .host-stats {
+    justify-content: center;
+  }
+}

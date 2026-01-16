@@ -1,0 +1,10 @@
+:root {
+  --primary-color: #17171a; /* Modern Purple/Blue */
+  --text-dark: #1a1a1a;
+  --text-muted: #7c7a7a;
+  --bg-light: #f7f7f7;
+  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  --transition: all 0.3s ease;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+}

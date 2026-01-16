@@ -1,0 +1,24 @@
+# Ignore node_modules everywhere
+node_modules/
+
+# Environment variables
+.env
+Client/.env
+Server/.env
+
+# Build / dist folders
+Client/build/
+Client/dist/
+Server/dist/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,117 @@
+/* MyTickets.css */
+
+/* Container */
+.my-tickets-container {
+  max-width: 900px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  font-family: "Inter", sans-serif;
+}
+
+/* Header */
+.my-tickets-container h2 {
+  font-size: 2rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  color: #333;
+  text-align: center;
+}
+
+/* Ticket card */
+.ticket-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.ticket-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+/* Ticket subject */
+.ticket-card h4 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: #111;
+}
+
+/* Ticket message */
+.ticket-card p {
+  font-size: 1rem;
+  color: #555;
+  line-height: 1.5;
+  margin-bottom: 0.5rem;
+}
+
+/* Status badge */
+.ticket-card p strong {
+  font-weight: 600;
+}
+
+.ticket-card .status {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.875rem;
+  color: #fff;
+  text-transform: capitalize;
+}
+
+.ticket-card .status.open {
+  background-color: #4caf50;
+}
+
+.ticket-card .status.pending {
+  background-color: #ff9800;
+}
+
+.ticket-card .status.closed {
+  background-color: #f44336;
+}
+
+/* Replies section */
+.replies {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #eee;
+}
+
+.reply {
+  background: #f9f9f9;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  margin-bottom: 0.5rem;
+  font-size: 0.95rem;
+  color: #333;
+  display: flex;
+  flex-direction: column;
+}
+
+.reply strong {
+  color: #007bff;
+  margin-bottom: 0.25rem;
+}
+
+/* Loading and no tickets */
+.my-tickets-container p {
+  text-align: center;
+  font-size: 1.1rem;
+  color: #777;
+  margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .ticket-card {
+    padding: 1rem;
+  }
+
+  .reply {
+    font-size: 0.9rem;
+  }
+}
