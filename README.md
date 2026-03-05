@@ -2,6 +2,9 @@
 
 This repository contains the codebase for a comprehensive Car Rental Website. It provides a platform for users to browse, book, and manage car rentals, and for administrators to manage inventory and bookings.
 
+View Project Demo here:
+https://www.linkedin.com/posts/muhammad-saad-zubair-023a90292_techinnovation-careergrowth-professionaldevelopment-activity-7417942847187775488-prD4?utm_source=share&utm_medium=member_desktop&rcm=ACoAAEb-sRsBMOjABwksdedgc4FU-Mu557RXnVs
+
 ## 🌟 Features
 
 *   **User-Friendly Interface:** Intuitive design for easy navigation and car selection.
