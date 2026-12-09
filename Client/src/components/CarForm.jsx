@@ -171,7 +171,7 @@ const CarForm = ({
               hidden
             />
           </label>
-          <small className="text-muted d-block">JPEG, PNG, WebP or AVIF, up to 5 MB, max 10 photos.</small>
+          <small className="text-muted d-block">JPEG, PNG, WebP or AVIF, up to 25 MB each, max 10 photos.</small>
 
           {images.length === 0 ? (
             <p className="no-images">No image uploaded yet.</p>

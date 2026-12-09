@@ -19,7 +19,11 @@ describe("auth", () => {
     await api().post("/api/v1/auth/verify-email").send({ token }).expect(400);
 
     const login = await api().post("/api/v1/auth/login").send(body).expect(200);
-    expect(login.body.data.token).toEqual(expect.any(String));
+    // The session is an httpOnly cookie; the token never appears in the body.
+    expect(login.body.data.token).toBeUndefined();
+    const cookie = [login.headers["set-cookie"]].flat().find((c) => c.startsWith("ai_session="));
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
   });
 
   it("rejects duplicate emails and weak input with field details", async () => {

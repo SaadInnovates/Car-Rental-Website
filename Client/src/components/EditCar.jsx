@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MAX_PHOTO_MB } from "../config";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import CarForm from "./CarForm";
 import { hostApi } from "../api";
@@ -47,8 +48,8 @@ const EditCar = () => {
   };
 
   const uploadImage = async (file) => {
-    if (file.size > 5 * 1024 * 1024) {
-      setNotice({ type: "error", text: "Images must be 5 MB or smaller." });
+    if (file.size > MAX_PHOTO_MB * 1024 * 1024) {
+      setNotice({ type: "error", text: `Photos must be ${MAX_PHOTO_MB} MB or smaller.` });
       return;
     }
     setImageUploading(true);

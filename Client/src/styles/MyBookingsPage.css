@@ -120,6 +120,14 @@
 .status-pill.pending {
   color: #f59e0b;
 }
+.status-pill.approved,
+.status-pill.completed {
+  color: var(--success);
+}
+.status-pill.rejected,
+.status-pill.expired {
+  color: #6b7280;
+}
 
 .card-body {
   padding: 1.5rem;

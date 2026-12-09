@@ -32,7 +32,7 @@ const money = () => numeric({ precision: 10, scale: 2 });
 
 export const userRole = pgEnum("user_role", ["user", "host", "admin"]);
 export const authTokenPurpose = pgEnum("auth_token_purpose", ["verify_email", "reset_password"]);
-export const bookingStatus = pgEnum("booking_status", ["pending", "approved", "rejected", "cancelled", "completed"]);
+export const bookingStatus = pgEnum("booking_status", ["pending", "approved", "rejected", "cancelled", "completed", "expired"]);
 export const paymentMethod = pgEnum("payment_method", ["cash_on_pickup", "card"]);
 export const paymentStatus = pgEnum("payment_status", ["pending", "paid", "refunded", "failed"]);
 export const ticketStatus = pgEnum("ticket_status", ["open", "in_progress", "closed"]);
@@ -51,6 +51,9 @@ export const users = pgTable(
     phone: varchar({ length: 30 }),
     avatar_key: text(), // storage object key, turned into a URL by lib/storage
     token_version: integer().notNull().default(0), // bump to revoke all issued JWTs
+    // Accounts are never hard-deleted (bookings and payments must keep their history): deleting
+    // sets this, anonymises personal fields and revokes every session.
+    deleted_at: timestamp({ withTimezone: true }),
     created_at: createdAt(),
     updated_at: updatedAt(),
   },
@@ -81,7 +84,7 @@ export const cars = pgTable(
     id: id(),
     host_id: integer()
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "restrict" }),
     brand: varchar({ length: 60 }).notNull(),
     model: varchar({ length: 60 }).notNull(),
     year: smallint().notNull(),
@@ -94,6 +97,7 @@ export const cars = pgTable(
     fuel_type: varchar({ length: 20 }),
     features_json: jsonb().notNull().default({}),
     is_available: boolean().notNull().default(true),
+    deleted_at: timestamp({ withTimezone: true }), // soft delete: past bookings still point here
     created_at: createdAt(),
     updated_at: updatedAt(),
   },
@@ -116,7 +120,8 @@ export const carImages = pgTable(
     car_id: integer()
       .notNull()
       .references(() => cars.id, { onDelete: "cascade" }),
-    storage_key: text().notNull(),
+    storage_key: text().notNull(), // full-size image (max 1600 px on the long side, WebP)
+    thumb_key: text(), // 480×360 crop for cards and lists; null for images uploaded before resizing existed
     position: smallint().notNull().default(0),
     created_at: createdAt(),
   },
@@ -143,10 +148,10 @@ export const bookings = pgTable(
     id: id(),
     user_id: integer()
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "restrict" }), // financial records are never cascaded away
     car_id: integer()
       .notNull()
-      .references(() => cars.id, { onDelete: "cascade" }),
+      .references(() => cars.id, { onDelete: "restrict" }),
     start_date: date({ mode: "string" }).notNull(),
     end_date: date({ mode: "string" }).notNull(),
     days: integer().notNull(),
@@ -177,11 +182,13 @@ export const payments = pgTable(
     amount: money().notNull(),
     method: paymentMethod().notNull(),
     status: paymentStatus().notNull().default("pending"),
-    provider_ref: text(), // e.g. Stripe PaymentIntent id
+    provider_ref: text(), // Stripe Checkout Session id
+    provider_payment_id: text(), // Stripe PaymentIntent id, needed for refunds
     paid_at: timestamp({ withTimezone: true }),
+    refunded_at: timestamp({ withTimezone: true }),
     created_at: createdAt(),
   },
-  (t) => [uniqueIndex("payments_booking_key").on(t.booking_id)]
+  (t) => [uniqueIndex("payments_booking_key").on(t.booking_id), uniqueIndex("payments_provider_ref_key").on(t.provider_ref)]
 );
 
 /* ---------------- reviews ---------------- */

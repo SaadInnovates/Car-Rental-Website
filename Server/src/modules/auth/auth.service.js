@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import { db } from "../../db/client.js";
 import { env } from "../../config/env.js";
 import { badRequest, conflict, forbidden, unauthorized } from "../../lib/errors.js";
+import { cache, tags } from "../../lib/cache.js";
 import { createOneTimeToken, hashToken, signAccessToken } from "../../lib/tokens.js";
 import { sendMailInBackground, templates } from "../../lib/mailer.js";
 import { publicUser } from "../../lib/serializers.js";
@@ -72,7 +73,8 @@ export const authService = {
       // The emailed link proves the address, so the account is verified too.
       await usersRepository.update(userId, { password_hash, is_verified: true }, tx);
       await usersRepository.bumpTokenVersion(userId, tx); // sign out everywhere
-    });
+      return userId;
+    }).then((userId) => cache.invalidate(tags.user(userId))); // after commit, so no old session survives in cache
   },
 
   async logoutAll(userId) {

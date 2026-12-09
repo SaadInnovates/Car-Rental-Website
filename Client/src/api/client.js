@@ -1,7 +1,6 @@
 import axios from "axios";
 import { API_URL } from "../config";
 
-export const TOKEN_KEY = "token";
 export const LOGOUT_EVENT = "auth:logout";
 
 /** Error thrown by every API call: message is safe to show to users. */
@@ -15,13 +14,9 @@ export class ApiError extends Error {
   }
 }
 
-export const http = axios.create({ baseURL: API_URL, timeout: 20000 });
-
-http.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
+// withCredentials sends the session cookie when the API is on a sibling subdomain; same-origin
+// requests send it anyway.
+export const http = axios.create({ baseURL: API_URL, timeout: 20000, withCredentials: true });
 
 http.interceptors.response.use(
   (res) => res,
@@ -34,8 +29,8 @@ http.interceptors.response.use(
     const body = data instanceof Blob ? JSON.parse((await data.text()) || "{}") : data;
     const e = body?.error ?? {};
 
-    // A rejected session ends it everywhere in the app.
-    if (status === 401 && config.headers?.Authorization) window.dispatchEvent(new Event(LOGOUT_EVENT));
+    // A rejected session ends it everywhere in the app (wrong passwords on /auth/* are not that).
+    if (status === 401 && !config.url?.startsWith("/auth/")) window.dispatchEvent(new Event(LOGOUT_EVENT));
 
     throw new ApiError({
       status,

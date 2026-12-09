@@ -77,11 +77,6 @@ describe("bookings", () => {
     await act(host, b, "approve").expect(200);
     await pay(ali).expect(201);
     await pay(ali).expect(409); // only once
-    await api()
-      .post(`/api/v1/bookings/${b.id}/payments`)
-      .set("Authorization", ali.auth)
-      .send({ method: "card" })
-      .expect(400);
 
     await act(host, b, "complete").expect(200);
     const got = await api().get(`/api/v1/bookings/${b.id}`).set("Authorization", ali.auth).expect(200);

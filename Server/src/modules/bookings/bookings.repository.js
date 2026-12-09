@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
 import { bookings, cars, carImages, payments, users } from "../../db/schema.js";
@@ -30,7 +30,7 @@ const listColumns = {
   payment_method: payments.method,
   payment_status: payments.status,
   paid_at: payments.paid_at,
-  cover_key: sql`(select ci.storage_key from ${carImages} ci where ci.car_id = ${bookings.car_id} order by ci.position, ci.id limit 1)`,
+  cover_key: sql`(select coalesce(ci.thumb_key, ci.storage_key) from ${carImages} ci where ci.car_id = ${bookings.car_id} order by ci.position, ci.id limit 1)`,
 };
 
 const baseQuery = (tx, columns = listColumns) =>
@@ -134,24 +134,45 @@ export const bookingsRepository = {
 
   /* ---- payments ---- */
 
-  async createPayment(values, tx = db) {
-    const [row] = await tx.insert(payments).values(values).returning();
+  async findPayment(bookingId, tx = db) {
+    const [row] = await tx.select().from(payments).where(eq(payments.booking_id, bookingId));
+    return row ?? null;
+  },
+
+  async findPaymentByProviderRef(ref, tx = db) {
+    const [row] = await tx.select().from(payments).where(eq(payments.provider_ref, ref));
+    return row ?? null;
+  },
+
+  /** One payment row per booking: creates it, or replaces an unpaid attempt (e.g. switching method). */
+  async upsertPayment(bookingId, values, tx = db) {
+    const [row] = await tx
+      .insert(payments)
+      .values({ booking_id: bookingId, ...values })
+      .onConflictDoUpdate({ target: payments.booking_id, set: values })
+      .returning();
     return row;
   },
 
-  async markPaymentPaid(bookingId, tx) {
-    await tx
-      .update(payments)
-      .set({ status: "paid", paid_at: new Date() })
-      .where(and(eq(payments.booking_id, bookingId), eq(payments.status, "pending")));
+  async updatePayment(bookingId, values, tx = db) {
+    const [row] = await tx.update(payments).set(values).where(eq(payments.booking_id, bookingId)).returning();
+    return row ?? null;
   },
 
-  /** On cancellation: a collected payment becomes refunded, an uncollected one is voided. */
-  async voidPayment(bookingId, tx) {
-    await tx
-      .update(payments)
-      .set({ status: sql`case when ${payments.status} = 'paid' then 'refunded'::payment_status else 'failed'::payment_status end` })
-      .where(and(eq(payments.booking_id, bookingId), inArray(payments.status, ["pending", "paid"])));
+  /* ---- maintenance ---- */
+
+  /** Pending requests whose start date has passed can no longer be approved: mark them expired. */
+  async expireStalePending(today, tx = db) {
+    return tx
+      .update(bookings)
+      .set({ status: "expired" })
+      .where(and(eq(bookings.status, "pending"), lt(bookings.start_date, today)))
+      .returning({ id: bookings.id });
+  },
+
+  async findManyDetailed(ids, tx = db) {
+    if (!ids.length) return [];
+    return baseQuery(tx).where(inArray(bookings.id, ids));
   },
 
   /* ---- host stats ---- */

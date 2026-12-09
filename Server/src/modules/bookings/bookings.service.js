@@ -5,7 +5,11 @@ import { storage } from "../../lib/storage.js";
 import { pageMeta, toOffset } from "../../lib/pagination.js";
 import { daysBetween, multiplyMoney, todayIso } from "../../lib/sql.js";
 import { escapeHtml, sendMailInBackground } from "../../lib/mailer.js";
+import { logger } from "../../lib/logger.js";
+import { cache, tags } from "../../lib/cache.js";
+import { gateway } from "../../lib/payments.js";
 import { carsRepository } from "../cars/cars.repository.js";
+import { carChanged } from "../cars/cars.service.js";
 import { usersRepository } from "../users/users.repository.js";
 import { bookingsRepository as repo } from "./bookings.repository.js";
 
@@ -30,6 +34,28 @@ function notify(to, subject, lines, path) {
 }
 
 const label = (b) => `${b.brand} ${b.model}, ${b.start_date} → ${b.end_date}`;
+
+/**
+ * Cache invalidation after a booking changes. The host's dashboard always changes; the car's
+ * public availability, trip count and search results change only when an approved trip appears,
+ * disappears or completes.
+ */
+async function bookingChanged(b, { affectsCar = false } = {}) {
+  await cache.invalidate(tags.host(b.host_id));
+  if (affectsCar) await carChanged(b.car_id);
+}
+
+/** On cancellation: money collected is refunded, an unfinished payment is voided. */
+async function settlePaymentOnCancel(bookingId, tx) {
+  const p = await repo.findPayment(bookingId, tx);
+  if (p?.status === "paid") {
+    if (p.method === "card") await gateway.refund(p.provider_payment_id, `refund-booking-${bookingId}`);
+    await repo.updatePayment(bookingId, { status: "refunded", refunded_at: new Date() }, tx);
+  } else if (p?.status === "pending") {
+    if (p.method === "card") await gateway.expireCheckout(p.provider_ref);
+    await repo.updatePayment(bookingId, { status: "failed" }, tx);
+  }
+}
 
 /** Viewer must be the renter, the car's host, or an admin. */
 function assertCanView(booking, actor) {
@@ -92,6 +118,7 @@ export const bookingsService = {
       total_price: multiplyMoney(car.price_per_day, days),
     });
 
+    await cache.invalidate(tags.host(car.host_id));
     const hostUser = await usersRepository.findById(car.host_id);
     if (hostUser) {
       notify(
@@ -122,10 +149,12 @@ export const bookingsService = {
       if (!isAdmin && b.start_date <= todayIso()) {
         throw conflict("A trip that has started can't be cancelled. Contact support.", "TRIP_STARTED");
       }
-      await repo.voidPayment(b.id, tx);
-      return repo.setStatus(b.id, "cancelled", tx);
+      await settlePaymentOnCancel(b.id, tx);
+      return { ...b, ...(await repo.setStatus(b.id, "cancelled", tx)), was: b.status };
     });
-    return booking;
+    await bookingChanged(booking, { affectsCar: booking.was === "approved" });
+    const { was: _was, ...result } = booking;
+    return result;
   },
 
   /* ---------- host ---------- */
@@ -140,7 +169,7 @@ export const bookingsService = {
     const { booking, rejected } = await withLockedBooking(id, async (b, tx) => {
       if (b.host_id !== actor.id) throw notFound("Booking");
       requireStatus(b, ["pending"], "approved");
-      if (b.end_date < todayIso()) throw conflict("This request's dates have already passed", "BOOKING_EXPIRED");
+      if (b.start_date < todayIso()) throw conflict("This request's start date has passed", "BOOKING_EXPIRED");
       if (await carsRepository.hasBlockedDateBetween(b.car_id, b.start_date, b.end_date, tx)) {
         throw conflict("You've blocked some of these dates. Unblock them first.", "BOOKING_CONFLICT");
       }
@@ -151,6 +180,7 @@ export const bookingsService = {
       );
       return { booking: { ...b, ...booking }, rejected };
     });
+    await bookingChanged(booking, { affectsCar: true });
 
     notify(booking.renter_email, "Your booking was approved", [`Your booking is confirmed: ${label(booking)}.`], `/my-bookings`);
     for (const r of rejected) {
@@ -166,24 +196,45 @@ export const bookingsService = {
       requireStatus(b, ["pending"], "rejected");
       return { ...b, ...(await repo.setStatus(b.id, "rejected", tx)) };
     });
+    await bookingChanged(booking);
     notify(booking.renter_email, "Your booking request was declined", [`The host declined: ${label(booking)}.`], "/cars");
     return booking;
   },
 
-  /** Trip finished: completes the booking and settles a cash-on-pickup payment. */
+  /**
+   * Trip finished. Anything not already paid by card was collected in cash at pickup, so the
+   * payment is recorded as paid cash (an abandoned card checkout is closed first).
+   */
   async complete(id, actor) {
-    return withLockedBooking(id, async (b, tx) => {
+    const booking = await withLockedBooking(id, async (b, tx) => {
       if (b.host_id !== actor.id) throw notFound("Booking");
       requireStatus(b, ["approved"], "completed");
       if (b.start_date > todayIso()) throw conflict("A trip can be completed once it has started", "TRIP_NOT_STARTED");
-      await repo.markPaymentPaid(b.id, tx);
-      return repo.setStatus(b.id, "completed", tx);
+      const p = await repo.findPayment(b.id, tx);
+      if (p?.status !== "paid") {
+        if (p?.method === "card") await gateway.expireCheckout(p.provider_ref);
+        await repo.upsertPayment(
+          b.id,
+          { amount: b.total_price, method: "cash_on_pickup", status: "paid", paid_at: new Date(), provider_ref: null },
+          tx
+        );
+      }
+      return { ...b, ...(await repo.setStatus(b.id, "completed", tx)) };
     });
+    await bookingChanged(booking, { affectsCar: true });
+    return booking;
   },
 
-  async hostDashboard(hostId) {
-    const [stats, monthly] = await Promise.all([repo.hostStats(hostId), repo.hostMonthlyEarnings(hostId)]);
-    return { stats, monthly_earnings: monthly };
+  hostDashboard(hostId) {
+    return cache.wrap(
+      `host:${hostId}:dashboard`,
+      120,
+      async () => {
+        const [stats, monthly] = await Promise.all([repo.hostStats(hostId), repo.hostMonthlyEarnings(hostId)]);
+        return { stats, monthly_earnings: monthly };
+      },
+      { tags: [tags.host(hostId)] }
+    );
   },
 
   /* ---------- admin ---------- */
@@ -193,17 +244,90 @@ export const bookingsService = {
   /* ---------- payments ---------- */
 
   /**
-   * Records how the renter will pay. Only cash on pickup exists today: the payment is
-   * created as pending and becomes paid when the host completes the trip.
+   * Renter chooses how to pay an approved booking.
+   * - cash_on_pickup: recorded as pending, settled when the host completes the trip.
+   * - card: returns a Stripe Checkout URL; the payment becomes paid when Stripe's webhook says so.
+   * Switching method, or starting a new card checkout, is allowed until something is paid.
    */
   async pay(id, actor, { method }) {
-    if (method === "card") throw badRequest("Card payments aren't available yet", "PAYMENT_METHOD_UNAVAILABLE");
+    if (method === "card" && !gateway.enabled) {
+      throw badRequest("Card payments aren't available yet", "PAYMENT_METHOD_UNAVAILABLE");
+    }
     return withLockedBooking(id, async (b, tx) => {
       if (b.user_id !== actor.id) throw notFound("Booking");
       requireStatus(b, ["approved"], "paid for");
-      if (b.payment_status) throw conflict("This booking already has a payment", "ALREADY_PAID");
-      return repo.createPayment({ booking_id: b.id, amount: b.total_price, method, status: "pending" }, tx);
+      const existing = await repo.findPayment(b.id, tx);
+      if (existing?.status === "paid") throw conflict("This booking is already paid", "ALREADY_PAID");
+      if (existing?.status === "pending" && existing.method === "cash_on_pickup" && method === "cash_on_pickup") {
+        throw conflict("You've already chosen to pay at pickup", "ALREADY_PAID");
+      }
+      if (existing?.status === "pending" && existing.method === "card") await gateway.expireCheckout(existing.provider_ref);
+
+      const base = { amount: b.total_price, method, status: "pending", provider_payment_id: null, paid_at: null };
+      if (method === "cash_on_pickup") {
+        return { payment: await repo.upsertPayment(b.id, { ...base, provider_ref: null }, tx) };
+      }
+      const session = await gateway.createCheckout(b);
+      const payment = await repo.upsertPayment(b.id, { ...base, provider_ref: session.id }, tx);
+      return { payment, checkout_url: session.url };
     });
+  },
+
+  /**
+   * Applies a verified Stripe webhook event. Idempotent: Stripe retries deliveries, and events can
+   * arrive out of order. Money captured for a booking that is no longer payable (cancelled while the
+   * checkout page was open, or replaced by another attempt) is refunded automatically.
+   */
+  async handleStripeEvent(event) {
+    const session = event.data.object;
+    const bookingId = Number(session.metadata?.booking_id ?? session.client_reference_id);
+    if (!bookingId) return;
+
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+      if (session.payment_status !== "paid") return; // delayed methods: wait for async_payment_succeeded
+      const outcome = await withLockedBooking(bookingId, async (b, tx) => {
+        const p = await repo.findPayment(b.id, tx);
+        if (p?.provider_ref === session.id && p.status === "paid") return { b, result: "duplicate" };
+        if (b.status === "approved" && p?.provider_ref === session.id && p.status === "pending") {
+          await repo.updatePayment(b.id, { status: "paid", paid_at: new Date(), provider_payment_id: session.payment_intent }, tx);
+          return { b, result: "paid" };
+        }
+        await gateway.refund(session.payment_intent, `refund-session-${session.id}`);
+        if (p?.provider_ref === session.id) {
+          await repo.updatePayment(b.id, { status: "refunded", provider_payment_id: session.payment_intent, refunded_at: new Date() }, tx);
+        }
+        return { b, result: "refunded" };
+      });
+      if (outcome.result === "paid") {
+        await bookingChanged(outcome.b);
+        notify(outcome.b.renter_email, "Payment received", [`We've received your card payment for ${label(outcome.b)}.`], "/my-bookings");
+      } else if (outcome.result === "refunded") {
+        logger.warn({ bookingId, session: session.id }, "card payment for a booking that is no longer payable was refunded");
+        notify(outcome.b.renter_email, "Your payment was refunded", [`Your booking was no longer active, so we refunded your payment for ${label(outcome.b)}.`], "/my-bookings");
+      }
+      return;
+    }
+
+    if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
+      await withLockedBooking(bookingId, async (b, tx) => {
+        const p = await repo.findPayment(b.id, tx);
+        if (p?.provider_ref === session.id && p.status === "pending") await repo.updatePayment(b.id, { status: "failed" }, tx);
+      });
+    }
+  },
+
+  /* ---------- maintenance ---------- */
+
+  /** Expires pending requests whose start date has passed and tells the renters. Returns the count. */
+  async expireStaleRequests() {
+    const expired = await repo.expireStalePending(todayIso());
+    if (!expired.length) return 0;
+    const detailed = await repo.findManyDetailed(expired.map((e) => e.id));
+    for (const b of detailed) {
+      await bookingChanged(b);
+      notify(b.renter_email, "Your booking request expired", [`The host didn't respond before your trip date: ${label(b)}.`], "/cars");
+    }
+    return expired.length;
   },
 
   /** Data for the PDF invoice (renter, host or admin). */

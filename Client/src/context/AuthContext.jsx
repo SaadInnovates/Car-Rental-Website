@@ -1,7 +1,10 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from "react";
-import { meApi } from "../api";
-import { LOGOUT_EVENT, TOKEN_KEY } from "../api/client";
+import { authApi, meApi } from "../api";
+import { LOGOUT_EVENT } from "../api/client";
 
+// The session itself is an httpOnly cookie that page scripts can't read (or steal). We only keep a
+// copy of the signed-in user's profile (name, email, role; never a token), so the navbar renders
+// instantly on reload; the server re-confirms it on every page load.
 const USER_KEY = "user";
 const AuthContext = createContext(null);
 
@@ -14,64 +17,56 @@ const readUser = () => {
 };
 
 const AuthProvider = ({ children }) => {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
-  const [user, setUser] = useState(() => (localStorage.getItem(TOKEN_KEY) ? readUser() : null));
-  // While true we have a stored token but haven't confirmed it with the server yet.
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(TOKEN_KEY)));
+  const [user, setUser] = useState(readUser);
+  // True until the server has confirmed (or rejected) the session cookie.
+  const [loading, setLoading] = useState(true);
 
-  const logout = useCallback(() => {
+  const forget = useCallback(() => {
     localStorage.removeItem(USER_KEY);
-    localStorage.removeItem(TOKEN_KEY);
     setUser(null);
-    setToken(null);
   }, []);
 
-  const login = useCallback((userData, jwt) => {
+  /** Call with the user returned by login / verify-email / become-host (the cookie is already set). */
+  const login = useCallback((userData) => {
     localStorage.setItem(USER_KEY, JSON.stringify(userData));
-    localStorage.setItem(TOKEN_KEY, jwt);
     setUser(userData);
-    setToken(jwt);
   }, []);
+
+  const logout = useCallback(async () => {
+    forget();
+    await authApi.logout().catch(() => {}); // clears the cookie; we're signed out locally either way
+  }, [forget]);
 
   /** Replace the cached user after a profile change. */
-  const updateUser = useCallback((userData) => {
-    localStorage.setItem(USER_KEY, JSON.stringify(userData));
-    setUser(userData);
-  }, []);
+  const updateUser = login;
 
-  // Confirm a stored session with the server once, and pick up role/profile changes.
+  // Ask the server who we are: the cookie is invisible to us, so this is the only way to know.
   useEffect(() => {
-    if (!localStorage.getItem(TOKEN_KEY)) return;
     meApi
       .get()
-      .then(updateUser)
-      .catch(() => {}) // a 401 already triggered LOGOUT_EVENT; network errors keep the cached user
+      .then(login)
+      .catch((err) => {
+        if (err.status === 401) forget(); // network errors keep the cached user
+      })
       .finally(() => setLoading(false));
-  }, [updateUser]);
+  }, [login, forget]);
 
-  // The API client fires this whenever the server rejects our token.
+  // The API client fires this whenever the server rejects our session.
   useEffect(() => {
-    window.addEventListener(LOGOUT_EVENT, logout);
-    return () => window.removeEventListener(LOGOUT_EVENT, logout);
-  }, [logout]);
+    window.addEventListener(LOGOUT_EVENT, forget);
+    return () => window.removeEventListener(LOGOUT_EVENT, forget);
+  }, [forget]);
 
   // Keep tabs in sync: signing in or out in one tab applies to all.
   useEffect(() => {
     const onStorage = (e) => {
-      if (e.key !== TOKEN_KEY && e.key !== USER_KEY) return;
-      const t = localStorage.getItem(TOKEN_KEY);
-      if (!t) return logout();
-      setToken(t);
-      setUser(readUser());
+      if (e.key === USER_KEY) setUser(readUser());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [logout]);
+  }, []);
 
-  const value = useMemo(
-    () => ({ user, token, loading, login, logout, updateUser }),
-    [user, token, loading, login, logout, updateUser]
-  );
+  const value = useMemo(() => ({ user, loading, login, logout, updateUser }), [user, loading, login, logout, updateUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 

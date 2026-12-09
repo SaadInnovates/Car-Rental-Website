@@ -1,5 +1,6 @@
 // One function per API endpoint. Components import from here and never call axios/fetch directly.
 import { http, one, page } from "./client";
+import { shrinkImage } from "../utils/shrinkImage";
 
 const form = (field, file) => {
   const fd = new FormData();
@@ -7,10 +8,16 @@ const form = (field, file) => {
   return fd;
 };
 
+export const configApi = {
+  get: () => one(http.get("/config")), // → { card_payments, currency }
+};
+
 export const authApi = {
   register: (body) => one(http.post("/auth/register", body)),
-  login: (body) => one(http.post("/auth/login", body)), // → { token, user }
-  verifyEmail: (token) => one(http.post("/auth/verify-email", { token })), // → { token, user }
+  // login and verifyEmail set the httpOnly session cookie and return { user }; logout clears it.
+  login: (body) => one(http.post("/auth/login", body)),
+  verifyEmail: (token) => one(http.post("/auth/verify-email", { token })),
+  logout: () => http.post("/auth/logout"),
   resendVerification: (email) => one(http.post("/auth/resend-verification", { email })),
   forgotPassword: (email) => one(http.post("/auth/forgot-password", { email })),
   resetPassword: (token, password) => one(http.post("/auth/reset-password", { token, password })),
@@ -21,9 +28,9 @@ export const meApi = {
   get: () => one(http.get("/me")),
   update: (body) => one(http.patch("/me", body)),
   remove: (password) => http.delete("/me", { data: { password } }),
-  setAvatar: (file) => one(http.put("/me/avatar", form("avatar", file))),
+  setAvatar: async (file) => one(http.put("/me/avatar", form("avatar", await shrinkImage(file, 1024)))),
   removeAvatar: () => one(http.delete("/me/avatar")),
-  becomeHost: () => one(http.post("/me/become-host")), // → { user, token }
+  becomeHost: () => one(http.post("/me/become-host")), // → { user }; the session cookie is refreshed
   bookings: (params) => page(http.get("/me/bookings", { params })),
   tickets: (params) => page(http.get("/me/tickets", { params })),
 };
@@ -49,7 +56,7 @@ export const hostApi = {
   getCar: (id) => one(http.get(`/host/cars/${id}`)),
   updateCar: (id, body) => one(http.patch(`/host/cars/${id}`, body)),
   deleteCar: (id) => http.delete(`/host/cars/${id}`),
-  addImage: (id, file) => one(http.post(`/host/cars/${id}/images`, form("image", file))),
+  addImage: async (id, file) => one(http.post(`/host/cars/${id}/images`, form("image", await shrinkImage(file)))),
   deleteImage: (id, imageId) => http.delete(`/host/cars/${id}/images/${imageId}`),
   blockedDates: (id) => one(http.get(`/host/cars/${id}/blocked-dates`)),
   blockDates: (id, start_date, end_date) => one(http.post(`/host/cars/${id}/blocked-dates`, { start_date, end_date })),
@@ -62,7 +69,7 @@ export const bookingsApi = {
   create: (body) => one(http.post("/bookings", body)),
   get: (id) => one(http.get(`/bookings/${id}`)),
   cancel: (id) => one(http.post(`/bookings/${id}/cancel`)),
-  pay: (id, method) => one(http.post(`/bookings/${id}/payments`, { method })),
+  pay: (id, method) => one(http.post(`/bookings/${id}/payments`, { method })), // card → { payment, checkout_url }
   /** Downloads the invoice PDF and saves it in the browser. */
   async downloadInvoice(id) {
     const res = await http.get(`/bookings/${id}/invoice`, { responseType: "blob" });

@@ -17,6 +17,13 @@ export default defineConfig({
       STORAGE_DRIVER: "local",
       LOCAL_UPLOAD_DIR: ".test-uploads",
       SUPPORT_INBOX: "support@test.local",
+      JOBS_ENABLED: "false", // tests call runMaintenance() directly
+      // Test-mode Stripe: nothing here reaches Stripe. Tests stub the gateway's network calls and
+      // sign webhook payloads locally with this secret.
+      STRIPE_SECRET_KEY: "sk_test_autoinnovates_dummy",
+      STRIPE_WEBHOOK_SECRET: "whsec_autoinnovates_test_secret",
+      // Set TEST_REDIS_URL to run the whole suite against Redis instead of the in-memory cache.
+      ...(process.env.TEST_REDIS_URL ? { REDIS_URL: process.env.TEST_REDIS_URL } : {}),
     },
   },
 });

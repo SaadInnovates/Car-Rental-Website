@@ -24,8 +24,8 @@ const VerifyEmailPage = () => {
 
     authApi
       .verifyEmail(token)
-      .then(({ user, token: jwt }) => {
-        login(user, jwt); // the link proves the email, so sign them straight in
+      .then(({ user }) => {
+        login(user); // the link proves the email, so the server signed them straight in
         setStatus("Email verified! Taking you to the site...");
         setTimeout(() => navigate("/"), 1500);
       })

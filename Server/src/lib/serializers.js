@@ -16,7 +16,13 @@ export function publicUser(u) {
 }
 
 export function carImage(img) {
-  return { id: img.id, car_id: img.car_id, image_url: storage.publicUrl(img.storage_key), position: img.position };
+  return {
+    id: img.id,
+    car_id: img.car_id,
+    image_url: storage.publicUrl(img.storage_key),
+    thumb_url: storage.publicUrl(img.thumb_key ?? img.storage_key),
+    position: img.position,
+  };
 }
 
 /** Car row (+ optional aggregate columns) → API car. */

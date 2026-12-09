@@ -1,6 +1,7 @@
-import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { users, cars, carImages, bookings } from "../../db/schema.js";
+import { cache, tags } from "../../lib/cache.js";
+import { users, cars, bookings, authTokens } from "../../db/schema.js";
 
 export const usersRepository = {
   async findById(id, tx = db) {
@@ -9,7 +10,7 @@ export const usersRepository = {
   },
 
   async findByEmail(email, tx = db) {
-    const [row] = await tx.select().from(users).where(eq(users.email, email));
+    const [row] = await tx.select().from(users).where(and(eq(users.email, email), isNull(users.deleted_at)));
     return row ?? null;
   },
 
@@ -20,6 +21,7 @@ export const usersRepository = {
 
   async update(id, values, tx = db) {
     const [row] = await tx.update(users).set(values).where(eq(users.id, id)).returning();
+    await cache.invalidate(tags.user(id));
     return row ?? null;
   },
 
@@ -29,10 +31,36 @@ export const usersRepository = {
       .update(users)
       .set({ token_version: sql`${users.token_version} + 1` })
       .where(eq(users.id, id));
+    await cache.invalidate(tags.user(id));
   },
 
-  async remove(id, tx = db) {
-    await tx.delete(users).where(eq(users.id, id));
+  /**
+   * Anonymises the account in place and revokes every session. The row stays so the user's
+   * bookings, payments and reviews keep a valid owner; the email is freed for re-registration.
+   * Open requests they made are cancelled (a pending request never has a payment: paying needs an
+   * approved booking).
+   */
+  async anonymise(id, tx = db) {
+    await tx
+      .update(bookings)
+      .set({ status: "cancelled" })
+      .where(and(eq(bookings.user_id, id), eq(bookings.status, "pending")));
+    await tx.delete(authTokens).where(eq(authTokens.user_id, id));
+    await tx
+      .update(users)
+      .set({
+        name: "Deleted user",
+        email: `deleted-${id}@deleted.invalid`,
+        phone: null,
+        avatar_key: null,
+        password_hash: "!", // never a valid bcrypt hash: no password can match
+        role: "user",
+        is_verified: false,
+        token_version: sql`${users.token_version} + 1`,
+        deleted_at: sql`now()`,
+      })
+      .where(eq(users.id, id));
+    await cache.invalidate(tags.user(id));
   },
 
   /** Approved bookings still to happen, as renter or on the user's cars. */
@@ -51,19 +79,9 @@ export const usersRepository = {
     return row.n;
   },
 
-  /** Storage keys owned by the user (avatar + their cars' images), for cleanup after delete. */
-  async storageKeys(userId, tx = db) {
-    const user = await this.findById(userId, tx);
-    const images = await tx
-      .select({ key: carImages.storage_key })
-      .from(carImages)
-      .innerJoin(cars, eq(cars.id, carImages.car_id))
-      .where(eq(cars.host_id, userId));
-    return [user?.avatar_key, ...images.map((i) => i.key)].filter(Boolean);
-  },
-
   async list({ search, role, limit, offset }, tx = db) {
     const where = and(
+      isNull(users.deleted_at),
       role ? eq(users.role, role) : undefined,
       search ? or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`)) : undefined
     );

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, getTableColumns } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, getTableColumns } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { cars, carImages, carBlockedDates, bookings, reviews, users } from "../../db/schema.js";
 import { contains } from "../../lib/sql.js";
@@ -10,8 +10,15 @@ const aggregates = {
   review_count: sql`(select count(*) from ${reviews} r where r.car_id = ${cars.id})`.mapWith(Number),
   total_trips:
     sql`(select count(*) from ${bookings} b where b.car_id = ${cars.id} and b.status = 'completed')`.mapWith(Number),
-  cover_key: sql`(select ci.storage_key from ${carImages} ci where ci.car_id = ${cars.id} order by ci.position, ci.id limit 1)`,
+  // Cards show the thumbnail when there is one.
+  cover_key: sql`(select coalesce(ci.thumb_key, ci.storage_key) from ${carImages} ci where ci.car_id = ${cars.id} order by ci.position, ci.id limit 1)`,
 };
+
+/**
+ * Not soft-deleted. Every query that offers cars (search, details, filters, booking and management
+ * lookups) uses it. Booking history joins cars without it on purpose, so past trips keep their car.
+ */
+const live = isNull(cars.deleted_at);
 
 /** Car is free on [start, end]: no approved/completed booking and no blocked day in the range. */
 export const freeBetween = (start, end) => sql`
@@ -23,6 +30,7 @@ export const freeBetween = (start, end) => sql`
 
 function searchWhere(f) {
   return and(
+    live,
     f.includeUnavailable ? undefined : eq(cars.is_available, true),
     f.hostId ? eq(cars.host_id, f.hostId) : undefined,
     f.city ? ilike(cars.city, contains(f.city)) : undefined,
@@ -61,7 +69,7 @@ export const carsRepository = {
   },
 
   async findById(id, tx = db) {
-    const [row] = await tx.select().from(cars).where(eq(cars.id, id));
+    const [row] = await tx.select().from(cars).where(and(eq(cars.id, id), live));
     return row ?? null;
   },
 
@@ -77,7 +85,7 @@ export const carsRepository = {
       })
       .from(cars)
       .innerJoin(users, eq(users.id, cars.host_id))
-      .where(eq(cars.id, id));
+      .where(and(eq(cars.id, id), live));
     return row ?? null;
   },
 
@@ -86,7 +94,7 @@ export const carsRepository = {
       db
         .selectDistinct({ v: sql`trim(${c})` })
         .from(cars)
-        .where(eq(cars.is_available, true))
+        .where(and(eq(cars.is_available, true), live))
         .orderBy(sql`trim(${c})`);
     const [cities, brands, types, [range]] = await Promise.all([
       col(cars.city),
@@ -95,7 +103,7 @@ export const carsRepository = {
       db
         .select({ min: sql`min(${cars.price_per_day})`, max: sql`max(${cars.price_per_day})` })
         .from(cars)
-        .where(eq(cars.is_available, true)),
+        .where(and(eq(cars.is_available, true), live)),
     ]);
     const v = (rows) => rows.map((r) => r.v);
     return { cities: v(cities), brands: v(brands), types: v(types), price: { min: range.min, max: range.max } };
@@ -111,8 +119,21 @@ export const carsRepository = {
     return row ?? null;
   },
 
-  async remove(id) {
-    await db.delete(cars).where(eq(cars.id, id));
+  /**
+   * Soft delete: the listing disappears everywhere, but bookings keep pointing at it (and keep its
+   * photos) so renters' and hosts' history stays intact. Open requests for it are declined.
+   */
+  async softRemove(id, tx = db) {
+    await tx.update(cars).set({ deleted_at: sql`now()`, is_available: false }).where(eq(cars.id, id));
+    await tx
+      .update(bookings)
+      .set({ status: "rejected" })
+      .where(and(eq(bookings.car_id, id), eq(bookings.status, "pending")));
+  },
+
+  async idsForHost(hostId, tx = db) {
+    const rows = await tx.select({ id: cars.id }).from(cars).where(and(eq(cars.host_id, hostId), live));
+    return rows.map((r) => r.id);
   },
 
   /* ---- images ---- */
@@ -131,8 +152,11 @@ export const carsRepository = {
     return n;
   },
 
-  async addImage(carId, storageKey, position) {
-    const [row] = await db.insert(carImages).values({ car_id: carId, storage_key: storageKey, position }).returning();
+  async addImage(carId, { storageKey, thumbKey }, position) {
+    const [row] = await db
+      .insert(carImages)
+      .values({ car_id: carId, storage_key: storageKey, thumb_key: thumbKey, position })
+      .returning();
     return row;
   },
 

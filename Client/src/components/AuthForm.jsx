@@ -37,11 +37,11 @@ const AuthForm = () => {
 
     try {
       if (isLogin) {
-        const { user, token } = await authApi.login({
+        const { user } = await authApi.login({
           email: formData.email,
           password: formData.password,
         });
-        login(user, token);
+        login(user);
         navigate(location.state?.from || "/", { replace: true });
       } else {
         await authApi.register(formData);

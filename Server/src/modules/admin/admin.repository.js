@@ -1,4 +1,4 @@
-import { count, sql } from "drizzle-orm";
+import { count, isNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { users, cars, bookings } from "../../db/schema.js";
 
@@ -13,10 +13,12 @@ export const adminRepository = {
           admins: sql`count(*) filter (where ${users.role} = 'admin')`.mapWith(Number),
           new_last_30_days: sql`count(*) filter (where ${users.created_at} >= now() - interval '30 days')`.mapWith(Number),
         })
-        .from(users),
+        .from(users)
+        .where(isNull(users.deleted_at)),
       db
         .select({ total: count(), available: sql`count(*) filter (where ${cars.is_available})`.mapWith(Number) })
-        .from(cars),
+        .from(cars)
+        .where(isNull(cars.deleted_at)),
       db
         .select({
           total: count(),

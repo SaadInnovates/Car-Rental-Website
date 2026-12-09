@@ -1,6 +1,8 @@
+import { reportError } from "../lib/monitoring.js";
 import { AppError, PG, pgCode, pgConstraint } from "../lib/errors.js";
 
 export function notFoundHandler(req, res) {
+  res.set("Cache-Control", "no-store");
   res.status(404).json({ error: { code: "ROUTE_NOT_FOUND", message: `No route for ${req.method} ${req.path}` } });
 }
 
@@ -14,6 +16,7 @@ const CONSTRAINT_ERRORS = {
 
 // Express recognizes error handlers by their 4-argument signature, so _next must stay.
 export function errorHandler(err, req, res, _next) {
+  res.set("Cache-Control", "no-store"); // never let a CDN or browser keep an error
   if (err instanceof AppError) {
     return res.status(err.status).json({
       error: { code: err.code, message: err.message, ...(err.details && { details: err.details }) },
@@ -41,6 +44,19 @@ export function errorHandler(err, req, res, _next) {
       .json({ error: { code: "CONCURRENT_UPDATE", message: "Someone else changed this at the same time. Please try again." } });
   }
 
+  // Stripe API failures (network, outage, bad request). The transaction around the call rolls back,
+  // so nothing changed on our side: no checkout was recorded, no cancellation without its refund.
+  // The user can simply retry.
+  if (typeof err?.type === "string" && err.type.startsWith("Stripe")) {
+    req.log?.error({ err }, "payment provider error");
+    reportError(err);
+    return res
+      .status(502)
+      .json({ error: { code: "PAYMENT_PROVIDER_ERROR", message: "The payment provider didn't respond. Please try again." } });
+  }
+
+  // Only genuine server faults reach error tracking; expected 4xx responses above never do.
   req.log?.error({ err }, "unhandled error");
+  reportError(err);
   res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Something went wrong. Please try again." } });
 }

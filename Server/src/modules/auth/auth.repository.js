@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, or, isNotNull } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or, isNotNull, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { authTokens } from "../../db/schema.js";
 
@@ -36,5 +36,14 @@ export const authRepository = {
       )
       .returning({ user_id: authTokens.user_id });
     return row?.user_id ?? null;
+  },
+
+  /** Removes used and expired one-time tokens older than a day. Returns how many. */
+  async purgeStale(tx = db) {
+    const rows = await tx
+      .delete(authTokens)
+      .where(sql`${authTokens.expires_at} < now() - interval '1 day' or ${authTokens.used_at} < now() - interval '1 day'`)
+      .returning({ id: authTokens.id });
+    return rows.length;
   },
 };

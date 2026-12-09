@@ -6,16 +6,23 @@ Car rental marketplace: renters book cars listed by hosts; admins moderate.
 
 | Piece | Runs on | Notes |
 |---|---|---|
-| Client (React + Vite SPA) | **Vercel** | Static build; `vercel.json` rewrites all routes to `index.html`. API base from `VITE_API_URL`. |
-| Server (Express API) | **Render** web service | Stateless: no local files, no in-memory sessions, so it scales horizontally. Health check `GET /api/v1/health`. |
+| Client (React + Vite SPA) | **Vercel** | Static build. `vercel.json` forwards `/api/*` to Render (so the API is same-origin and the session cookie is first-party) and every other route to `index.html`. |
+| Server (Express API) | **Render** web service | Stateless: no local files, sessions are signed cookies, shared state lives in Postgres/Redis, so it scales horizontally. Health check `GET /api/v1/health`. |
+| Cache + rate limits | **Redis** (optional) | Upstash or Render Key Value via `REDIS_URL`. Without it, both live in process memory (one instance). |
+| Card payments | **Stripe Checkout** (optional) | Hosted payment page; state changes arrive by signed webhook. Without keys, cash on pickup only. |
+| Error tracking | **Sentry** (optional) | Server and browser, enabled by `SENTRY_DSN` / `VITE_SENTRY_DSN`. |
 | Database (Postgres) | **Supabase** | Server connects through the Supavisor **pooler** (Render has no IPv6, Supabase direct connections are IPv6-only). SSL on. |
 | Images | **Cloudflare R2** | Uploaded by the server through the S3 API, served from the bucket's public/custom domain (CDN). DB stores the object key. |
 | Email | SMTP (nodemailer) | Any SMTP provider; credentials from env. |
 
 ```
-Browser ──► Vercel (SPA) ──fetch──► Render (Express /api/v1) ──► Supabase Postgres
-   │                                        └──────────────► Cloudflare R2 (put/delete)
-   └──────────── <img src> ──────────────────────────────► R2 public domain / CDN
+Browser ──► Vercel ── /* ─────► SPA (static)
+   │           └──── /api/* ──► Render (Express /api/v1) ──► Supabase Postgres
+   │                                    ├──────────────────► Redis (cache, rate limits)
+   │                                    ├──────────────────► Cloudflare R2 (put/delete)
+   │                                    └──────────────────► Stripe API (checkout, refunds)
+   ├──────── <img src> ────────────────────────────────────► R2 public domain / CDN
+   └──────── card payment ─► Stripe Checkout ── webhook ──► Render /api/v1/payments/stripe/webhook
 ```
 
 ## Server layout (feature modules)
@@ -31,8 +38,12 @@ Server/
     db/
       client.js               pg Pool + drizzle instance
       schema.js               all tables, enums, relations, indexes
-    lib/                      framework-free helpers: errors, logger, mailer, storage (R2), tokens, pagination
+    instrument.js             Sentry, loaded with --import before the app (only when SENTRY_DSN is set)
+    lib/                      framework-free helpers: errors, logger, mailer, storage (R2), images (sharp),
+                              cache (Redis/memory), session (cookie), payments (Stripe), tokens, pagination
     middleware/               authenticate, authorize(role), validate(zod), upload, rateLimit, errorHandler
+    jobs/maintenance.js       periodic housekeeping (expire stale requests, purge used tokens)
+    docs/openapi.js           OpenAPI 3.1 spec generated from the routers (served at /api/v1/docs)
     modules/<feature>/
       <feature>.routes.js     URL → middleware → controller. No logic.
       <feature>.controller.js HTTP only: read req, call service, send response.
@@ -41,7 +52,7 @@ Server/
       <feature>.schemas.js    zod schemas for params/query/body.
 ```
 
-Modules: `auth`, `users` (me), `cars`, `host`, `bookings`, `payments`, `reviews`, `support`, `admin`, `health`.
+Modules: `auth`, `users` (me), `cars`, `host`, `bookings`, `payments` (Stripe webhook), `reviews`, `support`, `admin`. `/health` and `/config` live in `routes.js`.
 
 **Rules**
 - Dependencies point one way: routes → controller → service → repository → db. Services never touch `req`/`res`; repositories never throw HTTP errors.
@@ -56,6 +67,7 @@ Modules: `auth`, `users` (me), `cars`, `host`, `bookings`, `payments`, `reviews`
 - Success: `{ "data": ... }`, lists add `"meta": { "page", "limit", "total", "totalPages" }`.
 - Error: `{ "error": { "code": "BOOKING_CONFLICT", "message": "...", "details": [...] } }`.
 - Lists accept `?page=1&limit=20` (max 100).
+- Full reference: `GET /api/v1/docs` (Swagger UI) or `GET /api/v1/openapi.json`, generated from the routers and their zod schemas; `npm run docs:openapi` writes it to a file.
 - Dates are ISO `YYYY-MM-DD` for rental days; timestamps are ISO-8601 UTC.
 - Money is `numeric(10,2)` in the DB and a string in JSON (no float rounding).
 
@@ -63,11 +75,12 @@ Modules: `auth`, `users` (me), `cars`, `host`, `bookings`, `payments`, `reviews`
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/logout-all` |
+| System | `GET /health`, `GET /config` (`card_payments`, `currency`), `POST /payments/stripe/webhook` (Stripe only) |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/logout`, `POST /auth/logout-all` |
 | Me | `GET /me`, `PATCH /me`, `DELETE /me`, `PUT /me/avatar`, `POST /me/become-host`, `GET /me/bookings`, `GET /me/tickets` |
 | Cars (public) | `GET /cars` (filters: city, brand, type, minPrice, maxPrice, startDate, endDate, sort, page, limit), `GET /cars/:id`, `GET /cars/:id/availability`, `GET /cars/:id/reviews`, `GET /cars/filters` (distinct cities/brands/types) |
 | Host | `GET /host/dashboard`, `GET/POST /host/cars`, `GET/PATCH/DELETE /host/cars/:id`, `POST /host/cars/:id/images`, `DELETE /host/cars/:id/images/:imageId`, `GET/POST /host/cars/:id/blocked-dates`, `DELETE /host/cars/:id/blocked-dates/:date`, `GET /host/bookings`, `POST /host/bookings/:id/{approve,reject,complete}` |
-| Bookings | `POST /bookings`, `GET /bookings/:id`, `POST /bookings/:id/cancel`, `POST /bookings/:id/payments`, `GET /bookings/:id/invoice` (PDF) |
+| Bookings | `POST /bookings`, `GET /bookings/:id`, `POST /bookings/:id/cancel`, `POST /bookings/:id/payments` (`cash_on_pickup`, or `card` → `checkout_url`), `GET /bookings/:id/invoice` (PDF) |
 | Reviews | `POST /cars/:id/reviews`, `PATCH /reviews/:id`, `DELETE /reviews/:id` |
 | Support | `POST /support/tickets`, `GET /support/tickets/:id`, `POST /support/tickets/:id/replies`, `POST /support/tickets/:id/close` (owner or admin) |
 | Admin | `GET /admin/stats`, `GET /admin/users`, `PATCH /admin/users/:id`, `DELETE /admin/users/:id`, `GET /admin/cars`, `DELETE /admin/cars/:id`, `GET /admin/bookings`, `POST /admin/bookings/:id/cancel`, `GET /admin/tickets?status=` |
@@ -75,39 +88,69 @@ Modules: `auth`, `users` (me), `cars`, `host`, `bookings`, `payments`, `reviews`
 ## Auth
 
 - Passwords: bcrypt (cost 12).
-- Access token: JWT (HS256, `JWT_SECRET`), `Authorization: Bearer`, 24h, claims `{ sub, role, tv }`. `tv` = `users.token_version`; bumping it (password reset, logout-all, role change, delete) revokes every issued token.
-- Email-verification and password-reset tokens: random 32 bytes, **stored hashed** (sha256) in `auth_tokens` with purpose + expiry, single use. They are not JWTs, so they can't be swapped for each other or for a login.
+- Session: a JWT (HS256, `JWT_SECRET`, claims `{ sub, role, tv }`) in an **httpOnly, SameSite=Lax, Secure** cookie `ai_session`, so page scripts can never read it. 7 days, renewed daily while in use. The same token is accepted as `Authorization: Bearer` for non-browser clients and tests.
+- The browser reaches the API on its own origin (Vercel rewrite in production, Vite proxy in development), which keeps the cookie first-party; no third-party cookies are needed.
+- `tv` = `users.token_version`; bumping it (password reset, logout-all, role change, delete) revokes every session. The per-request user lookup is cached, and every write to the user clears that cache, so revocation is still immediate.
+- CSRF: SameSite=Lax cookies, plus every state-changing request carrying an `Origin` header must come from `CORS_ORIGINS`.
+- Email-verification and password-reset tokens: random 32 bytes, **stored hashed** (sha256) in `auth_tokens` with purpose + expiry, single use. They are not JWTs, so they can't be swapped for each other or for a login. Used/expired ones are purged by the maintenance job.
 - Roles: `user` → `host` → `admin`. The admin is seeded by `npm run db:seed:admin`, not identified by name.
-- Forgot-password and resend-verification always answer 200 (no account enumeration). Auth routes are rate limited.
-- Cookie-based refresh tokens need client and API on the same site (custom domain `app.` + `api.`). Until then Bearer tokens are used and kept short-lived.
+- Forgot-password and resend-verification always answer 200 (no account enumeration). Rate limits: 300/min per IP for the API, 20 per 15 min per IP on auth routes, and 10 per 15 min **per email address** on login and the email-sending routes (so rotating IPs doesn't help a password guesser).
+
+## Payments
+
+- `cash_on_pickup`: recorded as pending; becomes paid when the host completes the trip.
+- `card`: `POST /bookings/:id/payments` creates a Stripe Checkout Session and returns its URL. The payment becomes `paid` only from the signed `checkout.session.completed` webhook, never from the browser redirect. Webhook handling is idempotent and locks the booking like every other booking change.
+- Cancelling a paid card booking refunds it (idempotency key per booking). Money that arrives for a booking that is no longer payable (cancelled while the checkout page was open, or replaced by another attempt) is refunded automatically.
+- Completing a trip with no finished card payment records it as paid in cash.
 
 ## Data model (Drizzle, `src/db/schema.js`)
 
 `users` · `auth_tokens` · `cars` · `car_images` · `car_blocked_dates` · `bookings` · `payments` · `reviews` · `support_tickets` · `ticket_replies`
 
 Key constraints:
-- `bookings`: `end_date >= start_date`; request-to-book flow (`pending` → host `approved`/`rejected` → `completed`, or `cancelled`). Several `pending` requests may overlap; a Postgres **exclusion constraint** (`btree_gist`) forbids overlapping `approved`/`completed` bookings for the same car, so double booking is impossible even under concurrent approvals. Approving one booking auto-rejects the overlapping pending ones in the same transaction. Bookings snapshot `price_per_day`, `days` and `total_price` at request time.
+- `bookings`: `end_date >= start_date`; request-to-book flow (`pending` → host `approved`/`rejected` → `completed`, or `cancelled`; a request still pending when its start date passes becomes `expired`). Several `pending` requests may overlap; a Postgres **exclusion constraint** (`btree_gist`) forbids overlapping `approved`/`completed` bookings for the same car, so double booking is impossible even under concurrent approvals. Approving one booking auto-rejects the overlapping pending ones in the same transaction. Bookings snapshot `price_per_day`, `days` and `total_price` at request time.
 - `payments.booking_id` unique (one payment per booking).
 - `reviews (user_id, car_id)` unique; rating 1–5.
 - Enums for role, booking status, ticket status, payment status.
-- Foreign keys with explicit `ON DELETE` behavior; indexes on every FK and on search columns (`cars.city`, `cars.brand`, `cars.car_type`, `cars.price_per_day`).
+- **Soft deletes** for `users` and `cars` (`deleted_at`). Deleting an account anonymises it (name "Deleted user", freed email, no password), revokes sessions, removes the user's listings and cancels their open requests; bookings, payments and reviews keep pointing at the rows. `bookings → users/cars` and `cars → users` are `ON DELETE RESTRICT`, so financial history can't be cascaded away by accident.
+- `car_images` store a full-size key and a thumbnail key: uploads are re-encoded by sharp (EXIF/GPS stripped, rotated, WebP, max 1600 px, plus a 480×360 thumbnail).
+- Indexes on every FK and on search columns (`cars.city`, `cars.brand`, `cars.car_type`, `cars.price_per_day`).
+
+## Caching
+
+`src/lib/cache.js`: Redis when `REDIS_URL` is set, otherwise process memory. Every entry has a TTL, and writes invalidate through **versioned tags** (one `INCR` drops a whole group). If Redis is slow (>500 ms) or down, calls fall through to the database.
+
+| Cached | TTL | Invalidated by |
+|---|---|---|
+| User lookup on every authenticated request | 5 min | any write to that user (role, profile, token version, delete) |
+| Car search pages, filter options | 60 s / 10 min | any car create/edit/delete, image, blocked date, review, approval, cancellation of an approved trip, completion |
+| Car details, availability, reviews | 5 min | changes to that car, its reviews, its bookings, or its host's name/photo |
+| Host dashboard | 2 min | any booking change on the host's cars |
+| Admin stats | 30 s | TTL only |
+
+HTTP: every API response is `Cache-Control: no-store` unless it opts in. Public car reads send `public, max-age, s-maxage, stale-while-revalidate` plus an ETag (304 when unchanged), so browsers and Vercel's edge can serve repeats. Errors are never cacheable. Booking requests always re-check the database, so cached availability can't cause a double booking.
+
+## Background jobs
+
+`src/jobs/maintenance.js` runs inside the API every `JOBS_INTERVAL_MINUTES` (15). A Postgres advisory lock lets exactly one instance run it, so no separate cron service is needed. It expires pending requests whose start date passed (emailing the renter) and purges used/expired email tokens.
 
 ## Scalability notes
 
-- Stateless API → add Render instances freely. Rate limits use an in-memory store per instance; switch to a Redis store (`rate-limit-redis`) when running more than one instance.
+- Stateless API → add Render instances freely; set `REDIS_URL` first so cache and rate limits are shared.
 - Pagination everywhere; list queries select only the columns they return; car list uses one query with aggregates (no N+1).
-- Images never pass through Vercel and are served from R2's CDN, not the API.
-- Pool size from env (`DB_POOL_MAX`), sized to the Supabase pooler limit ÷ instances.
-- Structured JSON logs (pino) with a request id on every line.
+- Images never pass through Vercel's functions and are served from R2's CDN, not the API. Photos are shrunk in the browser before upload and re-encoded on the server.
+- Pool size from env (`DB_POOL_MAX`), sized to the Supabase pooler limit ÷ instances. Advisory locks need the **session** pooler (port 5432), not the transaction pooler.
+- Structured JSON logs (pino) with a request id on every line; unexpected 500s go to Sentry when configured.
 
 ## Client layout
 
 ```
 Client/src/
-  config.js                 API_URL, assetUrl(), defaults
-  api/client.js             one axios instance: base URL, auth header, error normalization, 401 → logout
-  api/<feature>.js          one function per endpoint (cars.js, bookings.js, host.js, admin.js, ...)
-  context/AuthContext.jsx
-  routes/                   PrivateRoute, RoleRoute
-  components/ ...           UI (existing), calling api/* only — never fetch/axios directly
+  config.js                 API_URL (same-origin /api/v1 by default), image fallbacks, MAX_PHOTO_MB
+  api/client.js             one axios instance: cookie credentials, error normalization (ApiError), 401 → logout event
+  api/index.js              one function per endpoint, grouped by area (authApi, carsApi, bookingsApi, hostApi, adminApi, ...)
+  context/AuthContext.jsx   signed-in user; confirmed with GET /me on load (the cookie is invisible to scripts)
+  routes/RoleRoute.jsx      route guard by minimum role
+  utils/shrinkImage.js      downsizes photos in the browser before upload
+  components/ ...           UI, calling api/* only — never fetch/axios directly
 ```

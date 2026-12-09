@@ -1,4 +1,5 @@
 import { usersService } from "./users.service.js";
+import { endSession, startSession } from "../../lib/session.js";
 import { bookingsService } from "../bookings/bookings.service.js";
 import { supportService } from "../support/support.service.js";
 
@@ -11,6 +12,7 @@ export const meController = {
   },
   async remove(req, res) {
     await usersService.deleteSelf(req.user.id, req.valid.body);
+    endSession(res);
     res.status(204).end();
   },
   async setAvatar(req, res) {
@@ -20,7 +22,9 @@ export const meController = {
     res.json({ data: await usersService.removeAvatar(req.user.id) });
   },
   async becomeHost(req, res) {
-    res.json({ data: await usersService.becomeHost(req.user.id) });
+    const { user, token } = await usersService.becomeHost(req.user.id);
+    startSession(res, token); // new role claim
+    res.json({ data: { user } });
   },
   async bookings(req, res) {
     res.json(await bookingsService.listMine(req.user.id, req.valid.query));

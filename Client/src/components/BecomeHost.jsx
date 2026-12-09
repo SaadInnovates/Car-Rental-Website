@@ -17,8 +17,8 @@ const BecomeHost = () => {
 
     try {
       setLoading(true);
-      const { user: updatedUser, token } = await meApi.becomeHost();
-      login(updatedUser, token); // new token carries the host role
+      const { user: updatedUser } = await meApi.becomeHost();
+      login(updatedUser);
       navigate("/host/dashboard");
     } catch (err) {
       alert(err.message);

@@ -1,7 +1,15 @@
-// App-wide configuration. Set VITE_API_URL in Vercel (e.g. https://autoinnovates-api.onrender.com).
-const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
+// App-wide configuration.
+// By default the API is reached on this site's own origin (/api/v1): Vercel forwards /api to Render
+// (vercel.json) and Vite does the same in development (vite.config.js). Same-origin is what lets the
+// session live in a secure httpOnly cookie. Set VITE_API_URL only if the API is on a same-site
+// domain of its own (e.g. https://api.example.com next to https://example.com).
+const API_ORIGIN = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 export const API_URL = `${API_ORIGIN}/api/v1`;
+
+// Largest photo accepted from the device. Photos are shrunk in the browser before upload
+// (utils/shrinkImage.js), so this is far above what is actually sent.
+export const MAX_PHOTO_MB = 25;
 
 // Static fallbacks served from Client/public.
 export const DEFAULT_CAR_IMAGE = "/images/default-car.jfif";

@@ -1,5 +1,7 @@
 import { badRequest, conflict, forbidden, notFound } from "../../lib/errors.js";
 import { storage } from "../../lib/storage.js";
+import { cache, keyOf, tags } from "../../lib/cache.js";
+import { processCarImage } from "../../lib/images.js";
 import { carImage, carSummary } from "../../lib/serializers.js";
 import { pageMeta, toOffset } from "../../lib/pagination.js";
 import { daysBetween, todayIso } from "../../lib/sql.js";
@@ -7,6 +9,12 @@ import { carsRepository as repo } from "./cars.repository.js";
 
 const MAX_IMAGES_PER_CAR = 10;
 const MAX_BLOCK_DAYS = 366;
+
+// Public reads are cached; every write below invalidates what it changes.
+const TTL = { search: 60, filters: 600, details: 300, availability: 300 };
+
+/** Call after any change to a car that the public can see. */
+export const carChanged = (carId) => cache.invalidate(tags.carList, carId && tags.car(carId));
 
 /** Loads a car the actor may manage (its host, or any admin). */
 async function ownedCar(carId, actor) {
@@ -19,35 +27,59 @@ async function ownedCar(carId, actor) {
 export const carsService = {
   ownedCar,
 
-  async search(query) {
-    const { page, limit, brand, ...filters } = query;
-    const { rows, total } = await repo.search(
-      { ...filters, brands: brand ? brand.split(",").map((b) => b.trim()).filter(Boolean) : undefined },
-      { limit, offset: toOffset({ page, limit }) }
+  search(query) {
+    return cache.wrap(
+      `cars:search:${keyOf(query)}`,
+      TTL.search,
+      async () => {
+        const { page, limit, brand, ...filters } = query;
+        const { rows, total } = await repo.search(
+          { ...filters, brands: brand ? brand.split(",").map((b) => b.trim()).filter(Boolean) : undefined },
+          { limit, offset: toOffset({ page, limit }) }
+        );
+        return { data: rows.map(carSummary), meta: pageMeta({ page, limit }, total) };
+      },
+      { tags: [tags.carList] }
     );
-    return { data: rows.map(carSummary), meta: pageMeta({ page, limit }, total) };
   },
 
-  filters: () => repo.distinctFilters(),
+  filters: () => cache.wrap("cars:filters", TTL.filters, () => repo.distinctFilters(), { tags: [tags.carList] }),
 
-  async details(carId) {
-    const row = await repo.findDetails(carId);
-    if (!row) throw notFound("Car");
-    const { host_name, host_avatar_key, host_since, ...car } = row;
-    const images = await repo.images(carId);
-    return {
-      ...carSummary(car),
-      images: images.map(carImage),
-      features: { seats: car.seats, transmission: car.transmission, fuel_type: car.fuel_type, ...car.features_json },
-      host: { id: car.host_id, name: host_name, profile_image: storage.publicUrl(host_avatar_key), host_since },
-    };
+  details(carId) {
+    return cache.wrap(
+      `car:${carId}:details`,
+      TTL.details,
+      async () => {
+        const row = await repo.findDetails(carId);
+        if (!row) throw notFound("Car");
+        const { host_name, host_avatar_key, host_since, ...car } = row;
+        const images = await repo.images(carId);
+        return {
+          ...carSummary(car),
+          images: images.map(carImage),
+          features: { seats: car.seats, transmission: car.transmission, fuel_type: car.fuel_type, ...car.features_json },
+          host: { id: car.host_id, name: host_name, profile_image: storage.publicUrl(host_avatar_key), host_since },
+        };
+      },
+      { tags: [tags.car(carId)] }
+    );
   },
 
-  async availability(carId) {
-    if (!(await repo.findById(carId))) throw notFound("Car");
+  availability(carId) {
     const from = todayIso();
-    const [blocked_dates, booked_ranges] = await Promise.all([repo.blockedDates(carId, from), repo.bookedRanges(carId, from)]);
-    return { blocked_dates, booked_ranges };
+    return cache.wrap(
+      `car:${carId}:availability:${from}`,
+      TTL.availability,
+      async () => {
+        if (!(await repo.findById(carId))) throw notFound("Car");
+        const [blocked_dates, booked_ranges] = await Promise.all([
+          repo.blockedDates(carId, from),
+          repo.bookedRanges(carId, from),
+        ]);
+        return { blocked_dates, booked_ranges };
+      },
+      { tags: [tags.car(carId)] }
+    );
   },
 
   /* ---------- host / admin management ---------- */
@@ -74,34 +106,47 @@ export const carsService = {
     return { ...car, images: images.map(carImage) };
   },
 
-  create: (hostId, values) => repo.create({ ...values, host_id: hostId }),
+  async create(hostId, values) {
+    const car = await repo.create({ ...values, host_id: hostId });
+    await carChanged();
+    return car;
+  },
 
   async update(carId, actor, values) {
     await ownedCar(carId, actor);
-    return repo.update(carId, values);
+    const car = await repo.update(carId, values);
+    await carChanged(carId);
+    return car;
   },
 
-  /** Deletes a car and its images. Hosts can't delete a car with upcoming approved trips; admins can. */
+  /**
+   * Removes the listing (soft delete: past bookings keep their car and photos). Not allowed while
+   * the car has upcoming approved trips, for hosts and admins alike: cancel those first.
+   */
   async remove(carId, actor) {
     await ownedCar(carId, actor);
-    if (actor.role !== "admin" && (await repo.countUpcomingApproved(carId)) > 0) {
+    if ((await repo.countUpcomingApproved(carId)) > 0) {
       throw conflict("This car has upcoming approved bookings. Cancel them or pause the listing instead.", "CAR_HAS_BOOKINGS");
     }
-    const images = await repo.images(carId);
-    await repo.remove(carId);
-    await Promise.all(images.map((img) => storage.remove(img.storage_key)));
+    await repo.softRemove(carId);
+    await carChanged(carId);
   },
 
-  async addImage(carId, actor, image) {
+  async addImage(carId, actor, upload) {
     await ownedCar(carId, actor);
     const n = await repo.countImages(carId);
     if (n >= MAX_IMAGES_PER_CAR) throw badRequest(`A car can have at most ${MAX_IMAGES_PER_CAR} images`, "TOO_MANY_IMAGES");
-    const key = storage.newKey(`cars/${carId}`, image.ext);
-    await storage.put(key, image.buffer, image.mime);
+
+    const { full, thumb } = await processCarImage(upload.buffer);
+    const storageKey = storage.newKey(`cars/${carId}`, full.ext);
+    const thumbKey = storageKey.replace(/\.webp$/, "-480.webp");
+    await Promise.all([storage.put(storageKey, full.buffer, full.mime), storage.put(thumbKey, thumb.buffer, thumb.mime)]);
     try {
-      return carImage(await repo.addImage(carId, key, n));
+      const image = carImage(await repo.addImage(carId, { storageKey, thumbKey }, n));
+      await carChanged(carId);
+      return image;
     } catch (err) {
-      await storage.remove(key); // don't leave an orphan object if the DB write fails
+      await Promise.all([storage.remove(storageKey), storage.remove(thumbKey)]); // no orphans if the DB write fails
       throw err;
     }
   },
@@ -111,7 +156,8 @@ export const carsService = {
     const img = await repo.findImage(carId, imageId);
     if (!img) throw notFound("Image");
     await repo.removeImage(imageId);
-    await storage.remove(img.storage_key);
+    await carChanged(carId);
+    await Promise.all([storage.remove(img.storage_key), storage.remove(img.thumb_key)]);
   },
 
   async blockedDates(carId, actor) {
@@ -128,12 +174,14 @@ export const carsService = {
       throw conflict("Some of these dates already have an approved booking", "BOOKING_CONFLICT");
     }
     await repo.blockRange(carId, start_date, end_date);
+    await carChanged(carId);
     return repo.blockedDates(carId, todayIso());
   },
 
   async unblockDate(carId, actor, date) {
     await ownedCar(carId, actor);
     if (!(await repo.unblock(carId, date))) throw notFound("Blocked date");
+    await carChanged(carId);
     return repo.blockedDates(carId, todayIso());
   },
 };

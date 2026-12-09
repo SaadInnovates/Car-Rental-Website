@@ -9,19 +9,22 @@
     "node": ">=20.11"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "start": "node --import ./src/instrument.js src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env --import ./src/instrument.js src/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.js",
     "db:seed:admin": "node scripts/seed-admin.js",
     "db:studio": "drizzle-kit studio",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "docs:openapi": "node scripts/openapi.js > openapi.json"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1187.0",
+    "@sentry/node": "^11.24.0",
     "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
@@ -29,6 +32,7 @@
     "express-rate-limit": "^8.7.5",
     "file-type": "^22.3.0",
     "helmet": "^9.0.0",
+    "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.5",
@@ -36,6 +40,10 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "rate-limit-redis": "^6.0.2",
+    "sharp": "^0.35.6",
+    "stripe": "^23.3.0",
+    "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

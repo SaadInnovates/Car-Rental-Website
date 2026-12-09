@@ -11,7 +11,7 @@ export const validate = (schemas) => {
     Object.entries(schemas).map(([part, s]) => [part, s instanceof z.ZodType ? s : z.object(s)])
   );
 
-  return (req, _res, next) => {
+  const mw = (req, _res, next) => {
     req.valid = {};
     for (const [part, schema] of Object.entries(compiled)) {
       const result = schema.safeParse(req[part] ?? {});
@@ -26,6 +26,8 @@ export const validate = (schemas) => {
     }
     next();
   };
+  mw.schemas = compiled; // read by the OpenAPI generator
+  return mw;
 };
 
 /* Reusable field schemas */

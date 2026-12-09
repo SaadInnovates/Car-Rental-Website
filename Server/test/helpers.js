@@ -15,7 +15,16 @@ export async function lastMailTokenFor(email) {
   return mail?.text.match(/token=([\w-]+)/)?.[1];
 }
 
-/** Registers, verifies and logs in. Returns { token, user, auth } where auth is the header value. */
+/** The session token from a response's Set-Cookie header. */
+export function sessionFrom(res) {
+  const cookie = [res.headers["set-cookie"] ?? []].flat().find((c) => c.startsWith("ai_session="));
+  return cookie?.split(";")[0].slice("ai_session=".length);
+}
+
+/**
+ * Registers, verifies and logs in. Returns { token, user, auth, cookie }: `auth` sends the session
+ * as a Bearer header, `cookie` as the browser would.
+ */
 export async function signUp(name, { role } = {}) {
   const email = `${name.toLowerCase()}@test.local`;
   const password = "correct-horse-battery";
@@ -24,7 +33,8 @@ export async function signUp(name, { role } = {}) {
   await api().post("/api/v1/auth/verify-email").send({ token: verifyToken }).expect(200);
   if (role) await pool.query("update users set role = $1 where email = $2", [role, email]);
   const res = await api().post("/api/v1/auth/login").send({ email, password }).expect(200);
-  return { ...res.body.data, email, password, auth: `Bearer ${res.body.data.token}` };
+  const token = sessionFrom(res);
+  return { ...res.body.data, token, email, password, auth: `Bearer ${token}`, cookie: `ai_session=${token}` };
 }
 
 export const carInput = (over = {}) => ({
@@ -53,3 +63,9 @@ export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64"
 );
+
+export const book = (who, car, start, end) =>
+  api().post("/api/v1/bookings").set("Authorization", who.auth).send({ car_id: car.id, start_date: start, end_date: end });
+
+export const act = (host, booking, action) =>
+  api().post(`/api/v1/host/bookings/${booking.id}/${action}`).set("Authorization", host.auth);

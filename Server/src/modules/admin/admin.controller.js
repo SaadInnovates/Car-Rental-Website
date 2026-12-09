@@ -1,3 +1,4 @@
+import { cache } from "../../lib/cache.js";
 import { usersService } from "../users/users.service.js";
 import { carsService } from "../cars/cars.service.js";
 import { bookingsService } from "../bookings/bookings.service.js";
@@ -6,8 +7,12 @@ import { adminRepository } from "./admin.repository.js";
 
 export const adminController = {
   async stats(_req, res) {
-    const [stats, tickets] = await Promise.all([adminRepository.stats(), supportService.countByStatus()]);
-    res.json({ data: { ...stats, tickets } });
+    // Whole-table aggregates: recomputed at most every 30 s, however many admins are looking.
+    const data = await cache.wrap("admin:stats", 30, async () => {
+      const [stats, tickets] = await Promise.all([adminRepository.stats(), supportService.countByStatus()]);
+      return { ...stats, tickets };
+    });
+    res.json({ data });
   },
 
   async listUsers(req, res) {

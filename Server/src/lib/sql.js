@@ -10,3 +10,6 @@ export const daysBetween = (start, end) => Math.round((Date.parse(end) - Date.pa
 
 /** Money math in integer cents: "49.99" × 3 → "149.97". */
 export const multiplyMoney = (amount, times) => ((Math.round(Number(amount) * 100) * times) / 100).toFixed(2);
+
+/** "149.97" → 14997. Exact for the 2-decimal strings Postgres returns for numeric(10,2). */
+export const toCents = (amount) => Math.round(Number(amount) * 100);

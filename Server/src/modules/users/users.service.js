@@ -4,11 +4,22 @@ import { storage } from "../../lib/storage.js";
 import { publicUser } from "../../lib/serializers.js";
 import { pageMeta, toOffset } from "../../lib/pagination.js";
 import { signAccessToken } from "../../lib/tokens.js";
+import { processAvatar } from "../../lib/images.js";
+import { cache, tags } from "../../lib/cache.js";
+import { db } from "../../db/client.js";
+import { carsRepository } from "../cars/cars.repository.js";
 import { usersRepository as repo } from "./users.repository.js";
+
+/** A host's name and photo appear on their cars' public pages: drop those cached pages. */
+async function hostProfileChanged(user) {
+  if (user.role === "user") return;
+  const ids = await carsRepository.idsForHost(user.id);
+  if (ids.length) await cache.invalidate(...ids.map(tags.car));
+}
 
 async function getOrThrow(id) {
   const user = await repo.findById(id);
-  if (!user) throw notFound("User");
+  if (!user || user.deleted_at) throw notFound("User");
   return user;
 }
 
@@ -18,14 +29,18 @@ export const usersService = {
   },
 
   async updateProfile(id, values) {
-    return publicUser(await repo.update(id, values));
+    const updated = await repo.update(id, values);
+    await hostProfileChanged(updated);
+    return publicUser(updated);
   },
 
-  async setAvatar(id, image) {
+  async setAvatar(id, upload) {
     const user = await getOrThrow(id);
+    const image = await processAvatar(upload.buffer);
     const key = storage.newKey(`avatars/${id}`, image.ext);
     await storage.put(key, image.buffer, image.mime);
     const updated = await repo.update(id, { avatar_key: key });
+    await hostProfileChanged(updated);
     await storage.remove(user.avatar_key);
     return publicUser(updated);
   },
@@ -33,6 +48,7 @@ export const usersService = {
   async removeAvatar(id) {
     const user = await getOrThrow(id);
     const updated = await repo.update(id, { avatar_key: null });
+    await hostProfileChanged(updated);
     await storage.remove(user.avatar_key);
     return publicUser(updated);
   },
@@ -51,10 +67,7 @@ export const usersService = {
     if (!(await bcrypt.compare(password, user.password_hash))) {
       throw badRequest("Password is incorrect", "INVALID_PASSWORD");
     }
-    if ((await repo.countUpcomingApprovedBookings(id)) > 0) {
-      throw conflict("You have upcoming approved trips. Cancel them before deleting your account.", "ACCOUNT_HAS_BOOKINGS");
-    }
-    await this.hardDelete(id);
+    await this.softDelete(user);
   },
 
   /* ---------- admin ---------- */
@@ -74,14 +87,28 @@ export const usersService = {
 
   async adminDelete(id, actor) {
     if (id === actor.id) throw forbidden("You can't delete your own account here", "SELF_ACTION");
-    await getOrThrow(id);
-    await this.hardDelete(id);
+    await this.softDelete(await getOrThrow(id));
   },
 
-  /** Deletes the user (cascades to their cars, bookings, reviews, tickets) and their stored images. */
-  async hardDelete(id) {
-    const keys = await repo.storageKeys(id);
-    await repo.remove(id);
-    await Promise.all(keys.map((k) => storage.remove(k)));
+  /**
+   * Deletes an account without losing anyone's history: personal data is erased, sessions are
+   * revoked, the user's listings are removed and their open requests cancelled, while past bookings,
+   * payments and reviews stay (shown as "Deleted user"). Blocked while approved trips are upcoming,
+   * as renter or as host: those must be cancelled first so nobody is left without a car or a renter.
+   */
+  async softDelete(user) {
+    if (user.deleted_at) throw notFound("User");
+    if ((await repo.countUpcomingApprovedBookings(user.id)) > 0) {
+      throw conflict("There are upcoming approved trips. Cancel them before deleting the account.", "ACCOUNT_HAS_BOOKINGS");
+    }
+    const carIds = await db.transaction(async (tx) => {
+      const ids = await carsRepository.idsForHost(user.id, tx);
+      for (const carId of ids) await carsRepository.softRemove(carId, tx);
+      await repo.anonymise(user.id, tx);
+      return ids;
+    });
+    // Again after commit: a request racing the transaction could have re-cached the old row.
+    await cache.invalidate(tags.user(user.id), tags.carList, ...carIds.map(tags.car));
+    await storage.remove(user.avatar_key);
   },
 };

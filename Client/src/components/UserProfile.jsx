@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { meApi } from "../api";
-import { DEFAULT_AVATAR, fallbackImage, imageOr } from "../config";
+import { DEFAULT_AVATAR, fallbackImage, imageOr, MAX_PHOTO_MB } from "../config";
 import "../styles/UserProfile.css";
 
 const formatDate = (d) =>
@@ -36,7 +36,7 @@ const UserProfile = () => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return fail(new Error("Image must be 5 MB or smaller."));
+    if (file.size > MAX_PHOTO_MB * 1024 * 1024) return fail(new Error(`Photos must be ${MAX_PHOTO_MB} MB or smaller.`));
     setAvatarBusy(true);
     try {
       updateUser(await meApi.setAvatar(file));

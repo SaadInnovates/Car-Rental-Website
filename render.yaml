@@ -21,6 +21,8 @@ services:
         value: "22"
       - key: LOG_LEVEL
         value: info
+      - key: TRUST_PROXY # browsers arrive through the Vercel /api rewrite and then Render's proxy
+        value: "2"
       - key: DB_POOL_MAX
         value: "10"
       - key: DATABASE_URL # Supabase → Connect → Session pooler URI
@@ -31,7 +33,9 @@ services:
         generateValue: true
       - key: CLIENT_URL # e.g. https://autoinnovates.vercel.app
         sync: false
-      - key: CORS_ORIGINS # optional extra origins, comma-separated
+      - key: CORS_ORIGINS # optional: extra sites allowed to call the API (preview URLs, custom domain)
+        sync: false
+      - key: REDIS_URL # optional with one instance; required before scaling to 2+ (Upstash rediss:// URL)
         sync: false
       - key: MAIL_DRIVER
         value: smtp
@@ -58,4 +62,12 @@ services:
       - key: R2_BUCKET
         value: autoinnovates-images
       - key: R2_PUBLIC_URL
+        sync: false
+      - key: CURRENCY
+        value: usd
+      - key: STRIPE_SECRET_KEY # optional: enables card payments (sk_test_... until you go live)
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET # from the Stripe webhook endpoint you create (whsec_...)
+        sync: false
+      - key: SENTRY_DSN # optional error tracking
         sync: false

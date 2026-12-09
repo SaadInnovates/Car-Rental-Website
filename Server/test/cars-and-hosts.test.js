@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { api, createCar, day, PNG, signUp } from "./helpers.js";
+import { api, createCar, day, PNG, sessionFrom, signUp } from "./helpers.js";
 
 describe("cars: public browsing", () => {
   it("searches with filters and pagination", async () => {
@@ -49,7 +49,9 @@ describe("host: car management", () => {
       .set("Authorization", host.auth)
       .attach("image", PNG, "photo.png")
       .expect(201);
-    expect(img.body.data.image_url).toMatch(/\/uploads\/cars\/\d+\/[\w-]+\.png$/);
+    // Re-encoded to WebP, with a card-sized thumbnail alongside.
+    expect(img.body.data.image_url).toMatch(/\/uploads\/cars\/\d+\/[\w-]+\.webp$/);
+    expect(img.body.data.thumb_url).toBe(img.body.data.image_url.replace(/\.webp$/, "-480.webp"));
 
     const details = await api().get(`/api/v1/cars/${car.id}`).expect(200);
     expect(details.body.data.images).toHaveLength(1);
@@ -99,7 +101,9 @@ describe("host: car management", () => {
     const u = await signUp("Newbie");
     const res = await api().post("/api/v1/me/become-host").set("Authorization", u.auth).expect(200);
     expect(res.body.data.user.role).toBe("host");
-    await api().get("/api/v1/host/cars").set("Authorization", `Bearer ${res.body.data.token}`).expect(200);
+    await api().get("/api/v1/host/cars").set("Cookie", `ai_session=${sessionFrom(res)}`).expect(200);
+    // The role is read fresh on every request, so the old session works as a host too.
+    await api().get("/api/v1/host/cars").set("Authorization", u.auth).expect(200);
     await api().post("/api/v1/me/become-host").set("Authorization", u.auth).expect(409);
   });
 });

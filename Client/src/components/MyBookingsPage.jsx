@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { bookingsApi, meApi } from "../api";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { bookingsApi, configApi, meApi } from "../api";
 import { fallbackImage, imageOr } from "../config";
 import "../styles/MyBookingsPage.css";
 
@@ -11,7 +11,10 @@ const FILTERS = [
   { key: "completed", label: "Completed" },
   { key: "cancelled", label: "Cancelled" },
   { key: "rejected", label: "Declined" },
+  { key: "expired", label: "Expired" },
 ];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmt = (d) => new Date(`${d}T00:00:00`).toLocaleDateString();
@@ -25,6 +28,15 @@ const MyBookingsPage = () => {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState(location.state?.flash ? { type: "success", text: location.state.flash } : null);
+  const [cardPayments, setCardPayments] = useState(false);
+  const [params, setParams] = useSearchParams();
+
+  useEffect(() => {
+    configApi
+      .get()
+      .then((c) => setCardPayments(c.card_payments))
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -42,6 +54,45 @@ const MyBookingsPage = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Back from Stripe Checkout. The payment is confirmed by Stripe's webhook to our server, which
+  // can land a moment after the redirect, so check the booking a few times before giving up.
+  useEffect(() => {
+    const result = params.get("payment");
+    const bookingId = Number(params.get("booking"));
+    if (!result) return;
+    setParams({}, { replace: true });
+    if (result === "cancelled") {
+      setNotice({ type: "error", text: "Payment cancelled. You haven't been charged; you can try again any time." });
+      return;
+    }
+    (async () => {
+      setNotice({ type: "success", text: "Confirming your payment…" });
+      for (let i = 0; i < 5; i++) {
+        const b = await bookingsApi.get(bookingId).catch(() => null);
+        if (b?.payment_status === "paid") {
+          setNotice({ type: "success", text: "Payment received. You're all set for your trip." });
+          await load();
+          return;
+        }
+        await sleep(2000);
+      }
+      setNotice({ type: "success", text: "Payment submitted. It can take a minute to show as paid here." });
+      await load();
+    })();
+  }, [params, setParams, load]);
+
+  const payByCard = async (b) => {
+    setBusyId(b.id);
+    setNotice(null);
+    try {
+      const { checkout_url } = await bookingsApi.pay(b.id, "card");
+      window.location.assign(checkout_url); // Stripe's hosted page; card details never touch our site
+    } catch (err) {
+      setNotice({ type: "error", text: err.message });
+      setBusyId(null);
+    }
+  };
 
   const run = async (id, fn, successText) => {
     setBusyId(id);
@@ -105,7 +156,10 @@ const MyBookingsPage = () => {
           {bookings.map((b) => {
             const busy = busyId === b.id;
             const canCancel = ["pending", "approved"].includes(b.status) && b.start_date > today();
-            const canPay = b.status === "approved" && !b.payment_status;
+            const unpaid = b.status === "approved" && b.payment_status !== "paid";
+            const cashChosen = b.payment_method === "cash_on_pickup" && b.payment_status === "pending";
+            const canPayCard = unpaid && cardPayments;
+            const canPayCash = unpaid && !cashChosen;
             const hasInvoice = ["approved", "completed"].includes(b.status);
             return (
               <div key={b.id} className="booking-card slide-up">
@@ -132,12 +186,25 @@ const MyBookingsPage = () => {
                   <div className="price">${Number(b.total_price).toFixed(2)}</div>
                   {b.payment_status && (
                     <small className="text-muted">
-                      Payment: {b.payment_method?.replaceAll("_", " ")} · {b.payment_status}
+                      Payment:{" "}
+                      {b.payment_method === "card" && b.payment_status === "pending"
+                        ? "card payment not finished"
+                        : b.payment_method === "card" && b.payment_status === "failed"
+                          ? "card payment didn't go through"
+                          : `${b.payment_method?.replaceAll("_", " ")} · ${b.payment_status}`}
                     </small>
+                  )}
+                  {b.status === "expired" && (
+                    <small className="text-muted">The host didn't respond before your trip date.</small>
                   )}
 
                   <div className="actions">
-                    {canPay && (
+                    {canPayCard && (
+                      <button className="primary-btn" disabled={busy} onClick={() => payByCard(b)}>
+                        {busy ? "Opening checkout…" : "Pay by card"}
+                      </button>
+                    )}
+                    {canPayCash && (
                       <button
                         className="secondary-btn"
                         disabled={busy}
