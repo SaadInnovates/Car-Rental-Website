@@ -1,6 +1,8 @@
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { adminApi, supportApi } from "../api";
+import { AuthContext } from "../context/AuthContext";
+import { DEFAULT_CAR_IMAGE, fallbackImage, imageOr } from "../config";
 import {
   BarChart,
   Bar,
@@ -32,17 +34,9 @@ import {
 } from "lucide-react";
 import "../styles/AdminDashboard.css";
 
-const API = "http://localhost:5000/api/admin";
-
 const AdminDashboard = () => {
   const navigate = useNavigate();
-  const token = localStorage.getItem("token");
-
-  useEffect(() => {
-    if (!token) {
-      navigate("/login");
-    }
-  }, [token, navigate]);
+  const { user: loggedInUser, logout } = useContext(AuthContext);
 
   const [activeTab, setActiveTab] = useState("dashboard");
 
@@ -55,8 +49,6 @@ const AdminDashboard = () => {
   const [tickets, setTickets] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [selectedCar, setSelectedCar] = useState(null);
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [ticketReply, setTicketReply] = useState("");
   const [bookingFilter, setBookingFilter] = useState("all");
@@ -79,93 +71,62 @@ const AdminDashboard = () => {
     type: "",
   });
 
-  // Helper function to remove duplicates
-  const removeDuplicates = (array, key) => {
-    const seen = new Set();
-    return array.filter((item) => {
-      const duplicate = seen.has(item[key]);
-      seen.add(item[key]);
-      return !duplicate;
-    });
-  };
-
-  // Fetch all data
-  useEffect(() => {
-    if (!token) return;
-
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        const headers = { Authorization: `Bearer ${token}` };
-
-        const endpoints = [
-          axios.get(`${API}/dashboard`, { headers }),
-          axios.get(`${API}/users`, { headers }),
-          axios.get(`${API}/cars`, { headers }),
-          axios.get(`${API}/bookings`, { headers }),
-          axios.get(`${API}/tickets`, { headers }),
-        ];
-
-        const [s, u, c, b, t] = await Promise.all(endpoints);
-
-        setStats(s.data);
-        setUsers(u.data);
-        setCars(c.data);
-
-        // Remove duplicate bookings
-        const uniqueBookings = removeDuplicates(b.data, "id");
-        setBookings(uniqueBookings);
-
-        setTickets(t.data.filter((t) => t.status === "open"));
-      } catch (error) {
-        console.error("Admin dashboard load error:", error);
-        showNotification("Failed to load data", "error");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
-  }, [token]);
-
   const showNotification = (message, type) => {
     setNotification({ show: true, message, type });
-    setTimeout(
-      () => setNotification({ show: false, message: "", type: "" }),
-      3000
-    );
+    setTimeout(() => setNotification({ show: false, message: "", type: "" }), 3000);
   };
 
-  const loggedInUser = useMemo(() => {
-    const storedUser = localStorage.getItem("user");
-    return storedUser ? JSON.parse(storedUser) : null;
+  // Lists show the 100 most recent items; totals and revenue come from /admin/stats (all data).
+  const LIST = { limit: 100 };
+  const toBookingRow = (b) => ({ ...b, car_name: `${b.brand} ${b.model}`, user_name: b.renter_name, car_image: b.image_url });
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [s, u, c, b] = await Promise.all([
+        adminApi.stats(),
+        adminApi.users(LIST),
+        adminApi.cars(LIST),
+        adminApi.bookings(LIST),
+      ]);
+      setStats(s);
+      setUsers(u.data);
+      setCars(c.data);
+      setBookings(b.data.map(toBookingRow));
+    } catch (error) {
+      showNotification(error.message, "error");
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchTicketsByStatus = async (status) => {
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const fetchTicketsByStatus = useCallback(async (status) => {
     try {
       setTicketStatus(status);
-      const res = await axios.get(`${API}/tickets/filter?status=${status}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      console.log(`Status: ${status}`, res.data);
-      setTickets(res.data); // This updates the tickets state
-      showNotification(`Showing ${status} tickets`, "success");
+      const res = await adminApi.tickets({ status, limit: 100 });
+      setTickets(res.data);
     } catch (error) {
-      console.error("Error fetching tickets:", error);
-      showNotification("Failed to fetch tickets", "error");
+      showNotification(error.message, "error");
     }
-  };
-  useEffect(() => {
-    fetchTicketsByStatus("open");
   }, []);
 
+  useEffect(() => {
+    fetchTicketsByStatus("open");
+  }, [fetchTicketsByStatus]);
+
   const exportCSV = () => {
+    // Quote every cell so commas/quotes in names can't break the file (or inject formulas).
+    const cell = (v) => `"${String(v ?? "").replaceAll('"', '""').replace(/^([=+\-@])/, "'$1")}"`;
     const rows = [
       ["Metric", "Value"],
-      ["Total Users", users.length],
-      ["Total Cars", cars.length],
-      ["Total Bookings", bookings.length],
+      ["Total Users", stats.users?.total],
+      ["Total Cars", stats.cars?.total],
+      ["Total Bookings", stats.bookings?.total],
       ["Total Revenue", revenue],
       [],
       ["Users"],
@@ -174,193 +135,71 @@ const AdminDashboard = () => {
       [],
       ["Bookings"],
       ["ID", "User", "Car", "Status", "Total"],
-      ...bookings.map((b) => [
-        b.id,
-        b.user_name,
-        b.car_name,
-        b.status,
-        b.total_price,
-      ]),
+      ...bookings.map((b) => [b.id, b.user_name, b.car_name, b.status, b.total_price]),
     ];
-
-    const csvContent = rows.map((r) => r.join(",")).join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `admin-stats-${Date.now()}.csv`;
+    const csvContent = rows.map((r) => r.map(cell).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csvContent], { type: "text/csv;charset=utf-8;" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: `admin-stats-${Date.now()}.csv` });
     link.click();
-  };
-
-  // Booking Management Functions
-  const deleteBooking = async (bookingId) => {
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      await axios.delete(`${API}/bookings/${bookingId}`, { headers });
-
-      // Remove booking from list
-      setBookings(bookings.filter((b) => b.id !== bookingId));
-      showNotification("Booking deleted successfully", "success");
-      setDeleteModal({ show: false, type: "", id: "" });
-    } catch (error) {
-      showNotification(
-        error.response?.data?.message || "Failed to delete booking",
-        "error"
-      );
-    }
-  };
-
-  const approveBooking = async (bookingId) => {
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const response = await axios.put(
-        `${API}/bookings/${bookingId}/approve`,
-        {},
-        { headers }
-      );
-
-      // Update local state
-      setBookings(
-        bookings.map((booking) =>
-          booking.id === bookingId
-            ? { ...booking, status: "approved" }
-            : booking
-        )
-      );
-
-      showNotification("Booking approved successfully", "success");
-    } catch (error) {
-      showNotification(
-        error.response?.data?.message || "Failed to approve booking",
-        "error"
-      );
-    }
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const cancelBooking = async (bookingId) => {
+    if (!window.confirm(`Cancel booking #${bookingId}? The renter and host will see it as cancelled.`)) return;
     try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const response = await axios.put(
-        `${API}/bookings/${bookingId}/cancel`,
-        {},
-        { headers }
-      );
-
-      setBookings(
-        bookings.map((booking) =>
-          booking.id === bookingId
-            ? { ...booking, status: "cancelled" }
-            : booking
-        )
-      );
-
+      const updated = await adminApi.cancelBooking(bookingId);
+      setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, status: updated.status } : b)));
       showNotification("Booking cancelled", "success");
     } catch (error) {
-      showNotification("Failed to cancel booking", "error");
+      showNotification(error.message, "error");
     }
   };
 
-  const markAsCompleted = async (bookingId) => {
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const response = await axios.put(
-        `${API}/bookings/${bookingId}/complete`,
-        {},
-        { headers }
-      );
-
-      setBookings(
-        bookings.map((booking) =>
-          booking.id === bookingId
-            ? { ...booking, status: "completed" }
-            : booking
-        )
-      );
-
-      showNotification("Booking marked as completed", "success");
-    } catch (error) {
-      showNotification("Failed to complete booking", "error");
-    }
-  };
-
-  // User Management Functions
   const changeUserRole = async (userId, newRole) => {
     try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const response = await axios.put(
-        `${API}/users/${userId}/role`,
-        { role: newRole },
-        { headers }
-      );
-
-      // Update local state
-      setUsers(
-        users.map((user) =>
-          user.id === userId ? { ...user, role: newRole } : user
-        )
-      );
-
+      await adminApi.setRole(userId, newRole);
+      setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u)));
       showNotification(`User role updated to ${newRole}`, "success");
       setRoleModal({ show: false, userId: "", currentRole: "" });
     } catch (error) {
-      showNotification("Failed to update user role", "error");
+      showNotification(error.message, "error");
     }
   };
 
   const deleteUser = async (userId) => {
     try {
-      const headers = { Authorization: `Bearer ${token}` };
-      await axios.delete(`${API}/users/${userId}`, { headers });
-
-      setUsers(users.filter((user) => user.id !== userId));
+      await adminApi.deleteUser(userId);
+      setUsers((prev) => prev.filter((u) => u.id !== userId));
       showNotification("User deleted successfully", "success");
       setDeleteModal({ show: false, type: "", id: "" });
     } catch (error) {
-      showNotification(
-        error.response?.data?.message || "Failed to delete user",
-        "error"
-      );
+      showNotification(error.message, "error");
     }
   };
 
-  // Car Management Functions
   const deleteCar = async (carId) => {
     try {
-      const headers = { Authorization: `Bearer ${token}` };
-      await axios.delete(`${API}/cars/${carId}`, { headers });
-
-      setCars(cars.filter((car) => car.id !== carId));
+      await adminApi.deleteCar(carId);
+      setCars((prev) => prev.filter((car) => car.id !== carId));
       showNotification("Car deleted successfully", "success");
       setDeleteModal({ show: false, type: "", id: "" });
     } catch (error) {
-      showNotification("Failed to delete car", "error");
+      showNotification(error.message, "error");
     }
   };
 
-  // Ticket Management Functions
   const replyToTicket = async (ticketId) => {
+    if (!ticketReply.trim()) {
+      showNotification("Reply cannot be empty", "error");
+      return;
+    }
     try {
-      if (!ticketReply.trim()) {
-        showNotification("Reply cannot be empty", "error");
-        return;
-      }
-
-      const headers = { Authorization: `Bearer ${token}` };
-      await axios.post(
-        `${API}/tickets/${ticketId}/reply`,
-        { reply: ticketReply },
-        { headers }
-      );
-
-      // Update local state
-      const safeTickets = Array.isArray(tickets) ? tickets : [];
-
-      setTickets(safeTickets.filter((ticket) => ticket.id !== ticketId));
+      await supportApi.reply(ticketId, ticketReply.trim());
+      setTickets((prev) => prev.filter((t) => t.id !== ticketId || ticketStatus !== "open"));
       setTicketReply("");
-      showNotification("Reply sent successfully", "success");
+      showNotification("Reply sent. The customer was emailed.", "success");
     } catch (error) {
-      showNotification("Failed to send reply", "error");
+      showNotification(error.message, "error");
     }
   };
 
@@ -388,14 +227,8 @@ const AdminDashboard = () => {
     },
   ];
 
-  const userGrowth = users.slice(-7).map((user, i) => ({
-    day: `Day ${i + 1}`,
-    users: i + 1,
-  }));
 
-  const revenue = bookings
-    .filter((b) => b.status === "completed")
-    .reduce((sum, b) => sum + Number(b.total_price || 0), 0);
+  const revenue = Number(stats.bookings?.revenue ?? 0);
 
   // Filtered Data
   const filteredUsers = users.filter(
@@ -474,10 +307,6 @@ const AdminDashboard = () => {
     visible: { opacity: 1, y: 0 },
   };
 
-  const slideIn = {
-    hidden: { x: -20, opacity: 0 },
-    visible: { x: 0, opacity: 1 },
-  };
 
   if (loading) {
     return (
@@ -574,7 +403,7 @@ const AdminDashboard = () => {
             whileTap={{ scale: 0.95 }}
             className="logout-btn"
             onClick={() => {
-              localStorage.removeItem("token");
+              logout();
               navigate("/login");
             }}
           >
@@ -628,7 +457,7 @@ const AdminDashboard = () => {
                   <Users size={24} />
                 </div>
                 <span>Total Users</span>
-                <h2>{stats.totalUsers || users.length}</h2>
+                <h2>{stats.users?.total ?? users.length}</h2>
               </motion.div>
 
               <motion.div
@@ -639,7 +468,7 @@ const AdminDashboard = () => {
                   <Car size={24} />
                 </div>
                 <span>Total Cars</span>
-                <h2>{stats.totalCars || cars.length}</h2>
+                <h2>{stats.cars?.total ?? cars.length}</h2>
               </motion.div>
 
               <motion.div
@@ -650,7 +479,7 @@ const AdminDashboard = () => {
                   <CalendarCheck size={24} />
                 </div>
                 <span>Total Bookings</span>
-                <h2>{stats.totalBookings || bookings.length}</h2>
+                <h2>{stats.bookings?.total ?? bookings.length}</h2>
               </motion.div>
 
               <motion.div
@@ -731,12 +560,11 @@ const AdminDashboard = () => {
                     key={user.id}
                     className="activity-row"
                     whileHover={{ x: 5 }}
-                    onClick={() => setSelectedUser(user)}
                   >
                     <div className="avatar">
                       {user.profile_image ? (
                         <img
-                          src={`http://localhost:5000/${user.profile_image}`}
+                          src={user.profile_image}
                           alt={user.name}
                         />
                       ) : (
@@ -814,7 +642,7 @@ const AdminDashboard = () => {
                     </div>
                     <button
                       className="reply-btn"
-                      onClick={() => navigate(`/admin/reply/${ticket.id}`)}
+                      onClick={() => navigate(`/admin/tickets/${ticket.id}`)}
                     >
                       <MessageSquare size={16} />
                     </button>
@@ -867,7 +695,7 @@ const AdminDashboard = () => {
                           <div className="avatar small">
                             {user.profile_image ? (
                               <img
-                                src={`http://localhost:5000/${user.profile_image}`}
+                                src={user.profile_image}
                                 alt={user.name}
                               />
                             ) : (
@@ -985,9 +813,8 @@ const AdminDashboard = () => {
                 >
                   <div className="car-image">
                     <img
-                      src={`http://localhost:5000/${
-                        car.image_url || "images/default-car.jfif"
-                      }`}
+                      src={imageOr(car.image_url)}
+                      onError={fallbackImage()}
                       alt={`${car.brand} ${car.model}`}
                     />
                   </div>
@@ -1121,11 +948,8 @@ const AdminDashboard = () => {
                         <div className="car-cell">
                           <div className="car-thumb">
                             <img
-                              src={
-                                booking.car_image
-                                  ? `http://localhost:5000/${booking.car_image}`
-                                  : "/images/default-car.jfif"
-                              }
+                              src={imageOr(booking.car_image)}
+                              onError={fallbackImage(DEFAULT_CAR_IMAGE)}
                               alt="Car"
                             />
                           </div>
@@ -1145,35 +969,6 @@ const AdminDashboard = () => {
                       </td>
                       <td>
                         <div className="action-buttons">
-                          {/* Show delete button only if not already deleted */}
-                          {booking.status !== "deleted" && (
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              className="btn-icon delete"
-                              onClick={() =>
-                                setDeleteModal({
-                                  show: true,
-                                  type: "booking",
-                                  id: booking.id,
-                                })
-                              }
-                            >
-                              <Trash2 size={16} />
-                            </motion.button>
-                          )}
-
-                          {booking.status === "pending" && (
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              className="btn-icon approve"
-                              onClick={() => approveBooking(booking.id)}
-                            >
-                              <CheckCircle size={16} />
-                            </motion.button>
-                          )}
-
                           {(booking.status === "pending" ||
                             booking.status === "approved") && (
                             <motion.button
@@ -1350,9 +1145,6 @@ const AdminDashboard = () => {
                       deleteUser(deleteModal.id);
                     }
 
-                    if (deleteModal.type === "booking") {
-                      deleteBooking(deleteModal.id);
-                    }
                   }}
                 >
                   Delete

@@ -1,130 +1,91 @@
-import React, { useState, useContext, useEffect } from "react";
+import { useContext, useState } from "react";
 import { AuthContext } from "../context/AuthContext";
-import axios from "axios";
+import { carsApi, reviewsApi } from "../api";
+import { DEFAULT_AVATAR, fallbackImage, imageOr } from "../config";
 import "../styles/ReviewsSection.css";
 
-const API_BASE = "http://localhost:5000/api";
-
-const ReviewsSection = ({ carId, onReviewAdded }) => {
-  const { user: authUser } = useContext(AuthContext);
-  const [reviews, setReviews] = useState([]);
+/** Reviews tab. The parent owns the list and reloads it via onChanged after any change. */
+const ReviewsSection = ({ carId, hostId, reviews, onChanged }) => {
+  const { user } = useContext(AuthContext);
   const [showForm, setShowForm] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [editing, setEditing] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  // Fetch reviews from backend including user info
-  const fetchReviews = async () => {
-    try {
-      const res = await axios.get(`${API_BASE}/reviews/car/${carId}`);
-      // Ensure each review has user object
-      const mapped = res.data.map((r) => ({
-        ...r,
-        user: {
-          name: r.user_name || "Anonymous",
-          avatar: r.profile_image
-            ? `http://localhost:5000/${r.profile_image}` // prepend host
-            : "http://localhost:5000/images/default-avator.png",
-        },
-      }));
-      setReviews(mapped);
-    } catch (err) {
-      console.error("Failed to fetch reviews", err);
-    }
+  const average = reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
+  const alreadyReviewed = user && reviews.some((r) => r.user_id === user.id);
+  const canWrite = user && user.id !== hostId && !alreadyReviewed;
+
+  const resetForm = () => {
+    setComment("");
+    setRating(5);
+    setEditing(null);
+    setShowForm(false);
+    setError("");
   };
 
-  useEffect(() => {
-    fetchReviews();
-  }, [carId]);
-
-  const average =
-    reviews.length > 0
-      ? (
-          reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-        ).toFixed(1)
-      : "0.0";
-
-  const submitReview = async () => {
-    if (!comment.trim()) return alert("Please write a review");
-
-    setLoading(true);
+  const submit = async () => {
+    setSaving(true);
+    setError("");
     try {
-      const token = localStorage.getItem("token");
-      const endpoint = editing
-        ? `${API_BASE}/reviews/${editing.id}`
-        : `${API_BASE}/reviews`;
-
-      await axios[editing ? "put" : "post"](
-        endpoint,
-        { car_id: carId, rating, comment },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      setComment("");
-      setRating(5);
-      setEditing(null);
-      setShowForm(false);
-      fetchReviews();
-      onReviewAdded && onReviewAdded();
+      const body = { rating, comment: comment.trim() || null };
+      if (editing) await reviewsApi.update(editing.id, body);
+      else await carsApi.addReview(carId, body);
+      resetForm();
+      onChanged?.();
     } catch (err) {
-      console.error("Review submission error:", err.response || err);
-      alert(
-        err.response?.data?.message ||
-          "Failed to submit review. Check if you are the host."
-      );
+      setError(err.message);
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  const deleteReview = async (reviewId) => {
-    if (!window.confirm("Are you sure you want to delete this review?")) return;
+  const remove = async (id) => {
+    if (!window.confirm("Delete this review?")) return;
     try {
-      const token = localStorage.getItem("token");
-      await axios.delete(`${API_BASE}/reviews/${reviewId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      fetchReviews();
-      onReviewAdded && onReviewAdded();
+      await reviewsApi.remove(id);
+      onChanged?.();
     } catch (err) {
-      console.error(err);
-      alert("Failed to delete review");
+      setError(err.message);
     }
   };
 
   return (
     <div className="reviews-section">
-      {/* Summary */}
       <div className="reviews-summary">
         <div className="rating-big">
-          <span className="rating-value">{average}</span>
+          <span className="rating-value">{reviews.length ? average.toFixed(1) : "–"}</span>
           <span className="rating-max">/5</span>
           <div className="stars">
             {"★".repeat(Math.round(average))}
             {"☆".repeat(5 - Math.round(average))}
           </div>
-          <p>{reviews.length} reviews</p>
+          <p>
+            {reviews.length} review{reviews.length === 1 ? "" : "s"}
+          </p>
         </div>
 
-        {authUser && (
-          <button
-            className="write-review-btn"
-            onClick={() => setShowForm(!showForm)}
-          >
+        {canWrite && !showForm && (
+          <button className="write-review-btn" onClick={() => setShowForm(true)}>
             ✍️ Write a review
           </button>
         )}
       </div>
+      {canWrite && !showForm && <small className="text-muted">You can review a car after completing a trip with it.</small>}
 
-      {/* Review Form */}
+      {error && !showForm && <div className="alert alert-danger mt-2">{error}</div>}
+
       {showForm && (
         <div className="review-form">
-          <h4>{editing ? "Edit review" : "Write a review"}</h4>
+          <h4>{editing ? "Edit your review" : "Write a review"}</h4>
           <div className="star-input">
             {[1, 2, 3, 4, 5].map((s) => (
               <button
                 key={s}
+                type="button"
+                aria-label={`${s} star${s === 1 ? "" : "s"}`}
                 className={`star-btn ${s <= rating ? "active" : ""}`}
                 onClick={() => setRating(s)}
               >
@@ -138,72 +99,66 @@ const ReviewsSection = ({ carId, onReviewAdded }) => {
             placeholder="Share your experience..."
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            maxLength={500}
+            maxLength={2000}
           />
 
+          {error && <div className="alert alert-danger">{error}</div>}
+
           <div className="form-actions">
-            <button
-              onClick={() => setShowForm(false)}
-              className="btn-secondary"
-            >
+            <button onClick={resetForm} className="btn-secondary">
               Cancel
             </button>
-            <button
-              onClick={submitReview}
-              disabled={loading}
-              className="btn-primary"
-            >
-              {loading ? "Submitting..." : "Submit"}
+            <button onClick={submit} disabled={saving} className="btn-primary">
+              {saving ? "Saving..." : "Submit"}
             </button>
           </div>
         </div>
       )}
 
-      {/* Reviews List */}
       <div className="reviews-list">
         {reviews.length === 0 ? (
           <div className="no-reviews">
             <h4>No reviews yet</h4>
-            <p>Be the first to review this car.</p>
+            <p>Reviews appear here after renters complete a trip.</p>
           </div>
         ) : (
           reviews.map((review) => (
             <div key={review.id} className="review-card">
               <div className="review-header">
                 <div className="reviewer">
-                  <img src={review.user.avatar} alt="avatar" />
+                  <img
+                    src={imageOr(review.user_profile_image, DEFAULT_AVATAR)}
+                    onError={fallbackImage(DEFAULT_AVATAR)}
+                    alt=""
+                  />
                   <div>
-                    <strong>{review.user.name}</strong>
-                    <span className="review-date">
-                      {new Date(review.created_at).toLocaleDateString()}
-                    </span>
+                    <strong>{review.user_name}</strong>
+                    <span className="review-date">{new Date(review.created_at).toLocaleDateString()}</span>
                   </div>
                 </div>
-
-                <div className="review-stars">
+                <div className="review-stars" aria-label={`${review.rating} out of 5`}>
                   {"★".repeat(review.rating)}
                   {"☆".repeat(5 - review.rating)}
                 </div>
               </div>
 
-              <p className="review-text">{review.comment}</p>
+              {review.comment && <p className="review-text">{review.comment}</p>}
 
-              {authUser?.id === review.user_id && (
+              {(user?.id === review.user_id || user?.role === "admin") && (
                 <div className="review-actions">
-                  <button
-                    onClick={() => {
-                      setEditing(review);
-                      setRating(review.rating);
-                      setComment(review.comment);
-                      setShowForm(true);
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => deleteReview(review.id)}
-                    className="btn-delete"
-                  >
+                  {user?.id === review.user_id && (
+                    <button
+                      onClick={() => {
+                        setEditing(review);
+                        setRating(review.rating);
+                        setComment(review.comment ?? "");
+                        setShowForm(true);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                  <button onClick={() => remove(review.id)} className="btn-delete">
                     Delete
                   </button>
                 </div>

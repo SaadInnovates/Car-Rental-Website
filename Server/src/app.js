@@ -1,35 +1,58 @@
+import crypto from "node:crypto";
 import express from "express";
 import cors from "cors";
-import authRoutes from "./routes/authRoutes.js";
-import userRoutes from "./routes/userRoutes.js";
-import hostRoutes from "./routes/hostRoutes.js";
-import carRoutes from "./routes/carRoutes.js";
-import bookingRoutes from "./routes/bookingRoutes.js";
-import reviewRoutes from "./routes/reviewRoutes.js";
-import supportRoutes from "./routes/supportRoutes.js";
-import paymentRoutes from "./routes/paymentRoutes.js";
-import invoiceRoutes from "./routes/invoiceRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js"; // <-- import admin routes
+import helmet from "helmet";
+import { pinoHttp } from "pino-http";
+import { env } from "./config/env.js";
+import { logger } from "./lib/logger.js";
+import { storage } from "./lib/storage.js";
+import { apiLimiter } from "./middleware/rateLimit.js";
+import { errorHandler, notFoundHandler } from "./middleware/errors.js";
+import api from "./routes.js";
 
-const app = express();
+export function createApp() {
+  const app = express();
 
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use("/images", express.static("public/images"));
+  app.disable("x-powered-by");
+  app.set("trust proxy", env.TRUST_PROXY); // Render sits behind one proxy: real client IPs for rate limits
+  app.set("query parser", "simple");
 
-// Routes
-app.use("/api/auth", authRoutes); // Authentication routes
-app.use("/api/users", userRoutes); // User profile & bookings
-app.use("/api/host", hostRoutes); // Host dashboard, car CRUD
-app.use("/api/cars", carRoutes); // Browse, search, car details
-app.use("/api/bookings", bookingRoutes); // Booking creation, cancellation, user bookings
-app.use("/api/reviews", reviewRoutes); // Write, edit, delete reviews
-app.use("/api/support", supportRoutes); // Support tickets & admin replies
-app.use("/api/payments", paymentRoutes); // Payment & invoice download
-app.use("/api/invoices", invoiceRoutes); // Invoice generation & download
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req, res) => {
+        const id = req.get("x-request-id") ?? crypto.randomUUID();
+        res.setHeader("x-request-id", id);
+        return id;
+      },
+      autoLogging: { ignore: (req) => req.url === "/api/v1/health" },
+      customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info"),
+    })
+  );
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGINS,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+      exposedHeaders: ["X-Request-Id", "Content-Disposition"],
+      maxAge: 600,
+    })
+  );
+  app.use(express.json({ limit: "100kb" }));
 
-// Admin Routes
-app.use("/api/admin", adminRoutes); //  admin routes
+  // Dev-only image hosting. In production images are served by Cloudflare R2, never by the API.
+  if (storage.driver === "local") {
+    app.use(
+      "/uploads",
+      helmet.crossOriginResourcePolicy({ policy: "cross-origin" }),
+      express.static(storage.localRoot, { fallthrough: false, dotfiles: "deny", index: false })
+    );
+  }
 
-export default app;
+  app.use("/api/v1", apiLimiter, api);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}

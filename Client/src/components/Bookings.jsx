@@ -1,195 +1,80 @@
-import React, { useState, useMemo, useEffect } from "react";
+import { useContext, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { DateRangePicker } from "react-date-range";
 import "react-date-range/dist/styles.css";
 import "react-date-range/dist/theme/default.css";
-import { format, addDays, differenceInDays } from "date-fns";
-import axios from "axios";
+import { addDays, differenceInCalendarDays, eachDayOfInterval, format } from "date-fns";
+import { bookingsApi } from "../api";
+import { AuthContext } from "../context/AuthContext";
 import "../styles/Bookings.css";
 
-const API_BASE = "http://localhost:5000/api";
+/** 'YYYY-MM-DD' → local Date at midnight (new Date('YYYY-MM-DD') would be UTC and can shift a day). */
+const parseDay = (s) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const dayKey = (d) => format(d, "yyyy-MM-dd");
 
-const Bookings = ({ car, pricePerDay, unavailableDates }) => {
-  const [dateRange, setDateRange] = useState({
+/**
+ * Booking request widget. `availability` comes from GET /cars/:id/availability:
+ * { blocked_dates: ['YYYY-MM-DD'], booked_ranges: [{ start_date, end_date }] }.
+ */
+const Bookings = ({ car, availability }) => {
+  const { user } = useContext(AuthContext);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [range, setRange] = useState({
     startDate: addDays(new Date(), 1),
-    endDate: addDays(new Date(), 4),
+    endDate: addDays(new Date(), 3),
     key: "selection",
   });
+  const [message, setMessage] = useState(null); // { type: 'error' | 'success', text }
+  const [saving, setSaving] = useState(false);
 
-  const [message, setMessage] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-
-  const price = Number(pricePerDay) || 0;
-
-  // Debug: Log what dates are received
-  useEffect(() => {
-    console.log("Unavailable dates received:", unavailableDates);
-  }, [unavailableDates]);
-
-  // Properly convert unavailable dates for the date picker
   const disabledDates = useMemo(() => {
-    if (!Array.isArray(unavailableDates)) {
-      console.log("unavailableDates is not an array:", unavailableDates);
-      return [];
+    const days = (availability?.blocked_dates ?? []).map(parseDay);
+    for (const r of availability?.booked_ranges ?? []) {
+      days.push(...eachDayOfInterval({ start: parseDay(r.start_date), end: parseDay(r.end_date) }));
     }
+    return days;
+  }, [availability]);
 
-    console.log("Processing unavailable dates:", unavailableDates);
+  const disabledSet = useMemo(() => new Set(disabledDates.map(dayKey)), [disabledDates]);
 
-    const dates = [];
-    for (const dateStr of unavailableDates) {
-      try {
-        if (dateStr instanceof Date) {
-          // If it's already a Date object
-          const date = new Date(dateStr);
-          date.setHours(0, 0, 0, 0);
-          dates.push(date);
-        } else if (typeof dateStr === "string") {
-          // Parse ISO string or date string
-          const date = new Date(dateStr);
+  const price = Number(car.price_per_day) || 0;
+  const days = differenceInCalendarDays(range.endDate, range.startDate) + 1;
+  // Same math as the server (integer cents), so what we show is what's charged.
+  const total = (Math.round(price * 100) * days) / 100;
 
-          // Check if date is valid
-          if (isNaN(date.getTime())) {
-            console.warn("Invalid date string:", dateStr);
-            continue;
-          }
+  const isOwnCar = user && user.id === car.host_id;
 
-          // Reset time to avoid timezone issues
-          date.setHours(0, 0, 0, 0);
-          dates.push(date);
-        } else if (dateStr && typeof dateStr === "object" && dateStr.toDate) {
-          // Handle Firebase timestamp or similar
-          const date = new Date(dateStr.toDate());
-          date.setHours(0, 0, 0, 0);
-          dates.push(date);
-        }
-      } catch (error) {
-        console.error("Error parsing date:", dateStr, error);
-      }
+  const handleBook = async () => {
+    setMessage(null);
+    if (!user) {
+      navigate("/login", { state: { from: location.pathname } });
+      return;
     }
-
-    console.log("Processed disabled dates:", dates);
-    return dates;
-  }, [unavailableDates]);
-
-  // Fix dateRange to ensure Date objects
-  const selectionRange = useMemo(() => {
-    let startDate, endDate;
-
-    if (dateRange.startDate instanceof Date) {
-      startDate = new Date(dateRange.startDate);
-    } else {
-      startDate = new Date(dateRange.startDate);
-    }
-
-    if (dateRange.endDate instanceof Date) {
-      endDate = new Date(dateRange.endDate);
-    } else {
-      endDate = new Date(dateRange.endDate);
-    }
-
-    // Reset times
-    startDate.setHours(0, 0, 0, 0);
-    endDate.setHours(0, 0, 0, 0);
-
-    return {
-      startDate,
-      endDate,
-      key: "selection",
-    };
-  }, [dateRange]);
-
-  const calculateTotal = () => {
-    const startDate = selectionRange.startDate;
-    const endDate = selectionRange.endDate;
-
-    if (!startDate || !endDate) return { days: 0, total: 0 };
-
-    const days = differenceInDays(endDate, startDate) + 1;
-    if (days <= 0) return { days: 0, total: 0 };
-
-    const subtotal = days * price;
-    const serviceFee = subtotal * 0.1;
-    const tax = subtotal * 0.08;
-    return {
-      days,
-      subtotal,
-      serviceFee,
-      tax,
-      total: subtotal + serviceFee + tax,
-    };
-  };
-
-  const totals = calculateTotal();
-
-  // Function to check if a date is disabled
-  const isDateDisabled = (date) => {
-    const checkDate = new Date(date);
-    checkDate.setHours(0, 0, 0, 0);
-
-    return disabledDates.some((disabledDate) => {
-      const d = new Date(disabledDate);
-      d.setHours(0, 0, 0, 0);
-      return d.getTime() === checkDate.getTime();
-    });
-  };
-
-  const handleBookNow = async () => {
-    if (!car || totals.days === 0) {
-      setMessage("Please select valid dates");
+    const picked = eachDayOfInterval({ start: range.startDate, end: range.endDate });
+    if (picked.some((d) => disabledSet.has(dayKey(d)))) {
+      setMessage({ type: "error", text: "Some of the selected days are unavailable. Please choose other dates." });
       return;
     }
 
-    // Check if selected range includes disabled dates
-    const startDate = selectionRange.startDate;
-    const endDate = selectionRange.endDate;
-
-    for (
-      let d = new Date(startDate);
-      d <= endDate;
-      d.setDate(d.getDate() + 1)
-    ) {
-      if (isDateDisabled(d)) {
-        setMessage(
-          "Selected dates include unavailable dates. Please choose different dates."
-        );
-        return;
-      }
-    }
-
-    setIsSaving(true);
-    setMessage("");
-
+    setSaving(true);
     try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setMessage("Please login to make a booking");
-        setIsSaving(false);
-        return;
-      }
-
-      const bookingData = {
+      await bookingsApi.create({
         car_id: car.id,
-        start_date: format(startDate, "yyyy-MM-dd"),
-        end_date: format(endDate, "yyyy-MM-dd"),
-        total_amount: totals.total,
-      };
-
-      await axios.post(`${API_BASE}/bookings`, bookingData, {
-        headers: { Authorization: `Bearer ${token}` },
+        start_date: dayKey(range.startDate),
+        end_date: dayKey(range.endDate),
       });
-
-      alert(
-        "Booking saved successfully! We will send you an email to confirm the delivery."
-      );
-
-      // Refresh the page or update state to reflect new booking
-      window.location.reload();
-    } catch (error) {
-      console.error("Booking error:", error);
-      setMessage(
-        error?.response?.data?.message || error.message || "Booking failed"
-      );
+      navigate("/my-bookings", {
+        state: { flash: "Request sent! The host will review it and you'll get an email when they respond." },
+      });
+    } catch (err) {
+      setMessage({ type: "error", text: err.message });
     } finally {
-      setIsSaving(false);
+      setSaving(false);
     }
   };
 
@@ -197,61 +82,48 @@ const Bookings = ({ car, pricePerDay, unavailableDates }) => {
     <div className="booking-widget">
       <div className="date-range-container">
         <DateRangePicker
-          ranges={[selectionRange]}
-          onChange={(ranges) => {
-            const newRange = ranges.selection;
-            setDateRange({
-              startDate: newRange.startDate,
-              endDate: newRange.endDate,
-              key: "selection",
-            });
-          }}
+          ranges={[range]}
+          onChange={({ selection }) => setRange({ ...selection, key: "selection" })}
           minDate={new Date()}
+          maxDate={addDays(new Date(), 365)}
           disabledDates={disabledDates}
           moveRangeOnFirstSelection={false}
           rangeColors={["#FF5A5F"]}
-          months={1} // Only show 1 month
-          direction="horizontal" // horizontal layout
+          months={1}
+          direction="horizontal"
         />
       </div>
 
       <div className="booking-summary">
         <div className="summary-row">
           <span>
-            ${price.toFixed(2)} × {totals.days} days
+            ${price.toFixed(2)} × {days} day{days === 1 ? "" : "s"}
           </span>
-          <span>${totals.subtotal.toFixed(2)}</span>
-        </div>
-        <div className="summary-row">
-          <span>Service fee</span>
-          <span>${totals.serviceFee.toFixed(2)}</span>
-        </div>
-        <div className="summary-row">
-          <span>Tax</span>
-          <span>${totals.tax.toFixed(2)}</span>
+          <span>${total.toFixed(2)}</span>
         </div>
         <div className="summary-row total">
           <span>Total</span>
-          <span>${totals.total.toFixed(2)}</span>
+          <span>${total.toFixed(2)}</span>
         </div>
+        <small className="text-muted">You pay in cash at pickup. Nothing is charged now.</small>
       </div>
 
-      {message && (
-        <div
-          className={`booking-message ${
-            message.includes("success") ? "success" : "error"
-          }`}
-        >
-          {message}
-        </div>
-      )}
+      {message && <div className={`booking-message ${message.type}`}>{message.text}</div>}
 
       <button
         className="book-now-button"
-        onClick={handleBookNow}
-        disabled={isSaving || totals.days === 0}
+        onClick={handleBook}
+        disabled={saving || days < 1 || isOwnCar || !car.is_available}
       >
-        {isSaving ? "Saving..." : "Book Now"}
+        {isOwnCar
+          ? "This is your car"
+          : !car.is_available
+            ? "Not accepting bookings"
+            : saving
+              ? "Sending request..."
+              : user
+                ? "Request to book"
+                : "Sign in to book"}
       </button>
     </div>
   );

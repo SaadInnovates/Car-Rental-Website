@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { resetPassword } from "../services/authService";
+import { authApi } from "../api";
 import "../styles/AuthForm.css";
 
 const ResetPassword = () => {
@@ -19,7 +19,7 @@ const ResetPassword = () => {
     setAlert({ message: "", type: "" });
 
     try {
-      await resetPassword(token, password);
+      await authApi.resetPassword(token, password);
       setAlert({ message: "Password reset successfully!", type: "success" });
       setTimeout(() => navigate("/login"), 2000);
     } catch (err) {
@@ -45,7 +45,8 @@ const ResetPassword = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            minLength={6}
+            minLength={8}
+            autoComplete="new-password"
           />
           <span
             className="password-toggle"

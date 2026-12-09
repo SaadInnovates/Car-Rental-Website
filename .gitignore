@@ -22,3 +22,10 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Local image uploads (dev storage driver) and test artifacts
+Server/uploads/
+Server/.test-uploads/
+.env.*
+!.env.example
+!**/.env.example

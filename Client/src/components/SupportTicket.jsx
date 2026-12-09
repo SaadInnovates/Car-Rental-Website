@@ -1,12 +1,11 @@
-import React, { useState, useContext } from "react";
+import { useState, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
-import axios from "axios";
+import { supportApi } from "../api";
 import "../styles/SupportTicket.css";
 import { useNavigate, useLocation } from "react-router-dom";
 
-const API_BASE = "http://localhost:5000/api/support";
-
-const SupportTicket = () => {
+/** Used as a page (/support/new) and as a modal from a car page (onClose given). */
+const SupportTicket = ({ onClose, carId }) => {
   const { user } = useContext(AuthContext);
 
   const navigate = useNavigate();
@@ -19,34 +18,26 @@ const SupportTicket = () => {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleClose = () => {
-    navigate(returnTo);
-  };
+  const handleClose = () => (onClose ? onClose() : navigate(returnTo));
 
   const submitTicket = async (e) => {
     e.preventDefault();
-    if (!user) return alert("Please log in to contact support");
+    if (!user) {
+      navigate("/login", { state: { from: location.pathname } });
+      return;
+    }
 
     setLoading(true);
+    setError("");
     try {
-      const token = localStorage.getItem("token");
-
-      await axios.post(
-        `${API_BASE}/`,
-        { subject, message },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
+      const fullMessage = carId ? `${message}\n\n(Sent from the page of car #${carId})` : message;
+      await supportApi.create({ subject, message: fullMessage });
       setSuccess(true);
-
-      // ⏱ show success briefly, then go back
-      setTimeout(() => {
-        navigate(returnTo);
-      }, 1800);
+      setTimeout(handleClose, 1800);
     } catch (err) {
-      console.error(err);
-      alert("Failed to submit ticket");
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -68,7 +59,7 @@ const SupportTicket = () => {
           <div className="success-state">
             <div className="checkmark">✓</div>
             <h4>Ticket submitted!</h4>
-            <p>Our support team will respond within 24 hours.</p>
+            <p>We'll reply by email. You can follow it under Support.</p>
           </div>
         ) : (
           <form onSubmit={submitTicket}>
@@ -79,6 +70,8 @@ const SupportTicket = () => {
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Brief summary"
                 required
+                minLength={3}
+                maxLength={200}
               />
             </div>
 
@@ -88,10 +81,14 @@ const SupportTicket = () => {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows="5"
-                placeholder="Describe your issue"
+                placeholder="Describe your issue (at least 10 characters)"
                 required
+                minLength={10}
+                maxLength={5000}
               />
             </div>
+
+            {error && <div className="alert alert-danger">{error}</div>}
 
             <div className="form-actions">
               <button

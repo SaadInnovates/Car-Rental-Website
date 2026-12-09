@@ -1,18 +1,11 @@
 import React, { useState, useEffect } from "react";
 import "../styles/CarGallery.css";
 
-const API_HOST = "http://localhost:5000/";
-const FALLBACK_IMAGE = "/images/default-car.jfif";
+import { DEFAULT_CAR_IMAGE } from "../config";
 
 const CarGallery = ({ images = [] }) => {
-  const normalizedImages =
-    images.length > 0
-      ? images.map((img) =>
-          img.image_url?.startsWith("http")
-            ? img.image_url
-            : `${API_HOST}${img.image_url}`
-        )
-      : [FALLBACK_IMAGE];
+  const urls = images.map((img) => img.image_url).filter(Boolean);
+  const normalizedImages = urls.length > 0 ? urls : [DEFAULT_CAR_IMAGE];
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
@@ -24,18 +17,19 @@ const CarGallery = ({ images = [] }) => {
   const prev = () =>
     setActiveIndex((i) => (i === 0 ? normalizedImages.length - 1 : i - 1));
 
+  const count = normalizedImages.length;
   useEffect(() => {
     if (!fullscreen) return;
 
     const handleKey = (e) => {
       if (e.key === "Escape") setFullscreen(false);
-      if (e.key === "ArrowRight") next();
-      if (e.key === "ArrowLeft") prev();
+      if (e.key === "ArrowRight") setActiveIndex((i) => (i + 1) % count);
+      if (e.key === "ArrowLeft") setActiveIndex((i) => (i === 0 ? count - 1 : i - 1));
     };
 
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [fullscreen, normalizedImages.length]);
+  }, [fullscreen, count]);
 
   return (
     <>

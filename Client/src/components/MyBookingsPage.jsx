@@ -1,212 +1,186 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import BookingInvoice from "./BookingInvoice";
-import axios from "axios";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { bookingsApi, meApi } from "../api";
+import { fallbackImage, imageOr } from "../config";
 import "../styles/MyBookingsPage.css";
 
-const API_BASE = "http://localhost:5000/api";
+const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "pending", label: "Requested" },
+  { key: "approved", label: "Upcoming" },
+  { key: "completed", label: "Completed" },
+  { key: "cancelled", label: "Cancelled" },
+  { key: "rejected", label: "Declined" },
+];
 
-const DEFAULT_CAR_IMAGE = "http://localhost:5000/images/default-car.jfif";
+const today = () => new Date().toISOString().slice(0, 10);
+const fmt = (d) => new Date(`${d}T00:00:00`).toLocaleDateString();
 
 const MyBookingsPage = () => {
-  const navigate = useNavigate();
-
+  const location = useLocation();
   const [bookings, setBookings] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState("upcoming");
-  const [selectedBooking, setSelectedBooking] = useState(null);
-  const [showInvoice, setShowInvoice] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [notice, setNotice] = useState(location.state?.flash ? { type: "success", text: location.state.flash } : null);
 
-  const getImageUrl = (car) => {
-    if (!car) return DEFAULT_CAR_IMAGE;
-
-    let imagePath = null;
-
-    if (car.image) imagePath = car.image;
-    else if (car.image_url) imagePath = car.image_url;
-    else if (Array.isArray(car.images) && car.images.length > 0) {
-      imagePath = car.images[0]?.image_url || car.images[0];
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await meApi.bookings({ page, limit: 12, ...(filter !== "all" && { status: filter }) });
+      setBookings(res.data);
+      setMeta(res.meta);
+    } catch (err) {
+      setNotice({ type: "error", text: err.message });
+    } finally {
+      setLoading(false);
     }
-
-    if (!imagePath) return DEFAULT_CAR_IMAGE;
-
-    const cleanPath = imagePath.startsWith("/")
-      ? imagePath.slice(1)
-      : imagePath;
-
-    const finalPath = cleanPath.startsWith("public/")
-      ? cleanPath.replace("public/", "")
-      : cleanPath;
-
-    return `http://localhost:5000/${finalPath}`;
-  };
+  }, [page, filter]);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      navigate("/login", { replace: true });
-      return;
+    load();
+  }, [load]);
+
+  const run = async (id, fn, successText) => {
+    setBusyId(id);
+    setNotice(null);
+    try {
+      await fn();
+      if (successText) setNotice({ type: "success", text: successText });
+      await load();
+    } catch (err) {
+      setNotice({ type: "error", text: err.message });
+    } finally {
+      setBusyId(null);
     }
+  };
 
-    const fetchBookings = async () => {
-      try {
-        const res = await axios.get(`${API_BASE}/bookings/mybookings`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        const mappedBookings = (res.data || []).map((b) => ({
-          ...b,
-          car: {
-            id: b.car_id,
-            brand: b.brand,
-            model: b.model,
-            year: b.year,
-            type: b.car_type,
-            city: b.city,
-            price_per_day: b.price_per_day,
-            images: b.image_url ? [{ image_url: b.image_url }] : [],
-          },
-          user: {
-            id: b.user_id,
-            name: b.user_name,
-            email: b.user_email,
-          },
-        }));
-
-        const uniqueBookings = Array.from(
-          new Map(mappedBookings.map((b) => [b.id, b])).values()
-        );
-
-        setBookings(uniqueBookings);
-      } catch (err) {
-        if (err.response?.status === 401) {
-          localStorage.removeItem("token");
-          navigate("/login", { replace: true });
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchBookings();
-  }, [navigate]);
-
-  const filteredBookings = bookings.filter((b) => {
-    const now = new Date();
-    const start = new Date(b.start_date);
-    if (activeFilter === "upcoming") return start > now;
-    if (activeFilter === "past") return start < now;
-    if (activeFilter === "cancelled") return b.status === "rejected";
-    return true;
-  });
-
-  if (loading) {
-    return (
-      <div className="loading-container">
-        <div className="spinner" />
-        <p>Loading your trips…</p>
-      </div>
-    );
-  }
+  const cancel = (b) => {
+    if (!window.confirm(`Cancel your booking of the ${b.brand} ${b.model}?`)) return;
+    run(b.id, () => bookingsApi.cancel(b.id), "Booking cancelled.");
+  };
 
   return (
     <div className="my-bookings-page fade-in">
       <header className="page-header">
         <h1>Your trips</h1>
         <div className="filters">
-          {["upcoming", "past", "cancelled", "all"].map((f) => (
+          {FILTERS.map((f) => (
             <button
-              key={f}
-              className={`filter-pill ${activeFilter === f ? "active" : ""}`}
-              onClick={() => setActiveFilter(f)}
+              key={f.key}
+              className={`filter-pill ${filter === f.key ? "active" : ""}`}
+              onClick={() => {
+                setFilter(f.key);
+                setPage(1);
+              }}
             >
-              {f}
+              {f.label}
             </button>
           ))}
         </div>
       </header>
 
-      {filteredBookings.length === 0 ? (
+      {notice && (
+        <div className={`alert ${notice.type === "error" ? "alert-danger" : "alert-success"}`} role="status">
+          {notice.text}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="loading-container">
+          <div className="spinner" />
+          <p>Loading your trips…</p>
+        </div>
+      ) : bookings.length === 0 ? (
         <div className="empty-state">
-          <h3>No {activeFilter} trips</h3>
+          <h3>No trips here yet</h3>
           <Link to="/cars" className="primary-btn">
             Browse cars
           </Link>
         </div>
       ) : (
         <div className="bookings-grid">
-          {filteredBookings.map((b) => (
-            <div key={b.id} className="booking-card slide-up">
-              <div className="image-wrapper">
-                <img
-                  src={getImageUrl(b.car)}
-                  alt={`${b.car?.brand || "Car"} ${b.car?.model || ""}`}
-                  className="car-image"
-                  onError={(e) => {
-                    e.target.src = DEFAULT_CAR_IMAGE;
-                  }}
-                />
+          {bookings.map((b) => {
+            const busy = busyId === b.id;
+            const canCancel = ["pending", "approved"].includes(b.status) && b.start_date > today();
+            const canPay = b.status === "approved" && !b.payment_status;
+            const hasInvoice = ["approved", "completed"].includes(b.status);
+            return (
+              <div key={b.id} className="booking-card slide-up">
+                <div className="image-wrapper">
+                  <img
+                    src={imageOr(b.image_url)}
+                    onError={fallbackImage()}
+                    alt={`${b.brand} ${b.model}`}
+                    className="car-image"
+                  />
+                </div>
+
+                <div className="card-body">
+                  <span className={`status-pill ${b.status}`}>{b.status}</span>
+                  <h3>
+                    {b.brand} {b.model}
+                  </h3>
+                  <p className="host">
+                    {b.city} · hosted by {b.host_name}
+                  </p>
+                  <div className="dates">
+                    {fmt(b.start_date)} → {fmt(b.end_date)} ({b.days} day{b.days === 1 ? "" : "s"})
+                  </div>
+                  <div className="price">${Number(b.total_price).toFixed(2)}</div>
+                  {b.payment_status && (
+                    <small className="text-muted">
+                      Payment: {b.payment_method?.replaceAll("_", " ")} · {b.payment_status}
+                    </small>
+                  )}
+
+                  <div className="actions">
+                    {canPay && (
+                      <button
+                        className="secondary-btn"
+                        disabled={busy}
+                        onClick={() =>
+                          run(b.id, () => bookingsApi.pay(b.id, "cash_on_pickup"), "Noted: you'll pay in cash at pickup.")
+                        }
+                      >
+                        Pay at pickup
+                      </button>
+                    )}
+                    {hasInvoice && (
+                      <button className="secondary-btn" disabled={busy} onClick={() => run(b.id, () => bookingsApi.downloadInvoice(b.id))}>
+                        Invoice (PDF)
+                      </button>
+                    )}
+                    {canCancel && (
+                      <button className="secondary-btn" disabled={busy} onClick={() => cancel(b)}>
+                        Cancel
+                      </button>
+                    )}
+                    <Link to={`/cars/${b.car_id}`} className="link-btn">
+                      View car
+                    </Link>
+                  </div>
+                </div>
               </div>
-
-              <div className="card-body">
-                <span className={`status-pill ${b.status}`}>{b.status}</span>
-
-                <h3>
-                  {b.car?.brand} {b.car?.model}
-                </h3>
-
-                <p className="host">Hosted in {b.car?.city}</p>
-
-                <div className="dates">
-                  {new Date(b.start_date).toLocaleDateString()} →{" "}
-                  {new Date(b.end_date).toLocaleDateString()}
-                </div>
-
-                <div className="price">
-                  ${Number(b.total_price || 0).toFixed(2)}
-                </div>
-
-                <div className="actions">
-                  <button
-                    className="secondary-btn"
-                    onClick={() => {
-                      setSelectedBooking(b);
-                      setShowInvoice(true);
-                    }}
-                  >
-                    Invoice
-                  </button>
-
-                  <Link to={`/cars/${b.car.id}`} className="link-btn">
-                    View car
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      {showInvoice && selectedBooking && (
-        <div className="invoice-overlay">
-          <div className="invoice-modal">
-            <div className="invoice-header">
-              <h3>Booking Invoice</h3>
-              <button
-                className="close-btn"
-                onClick={() => {
-                  setShowInvoice(false);
-                  setSelectedBooking(null);
-                }}
-                aria-label="Close invoice"
-              >
-                ✕
-              </button>
-            </div>
-
-            <BookingInvoice booking={selectedBooking} />
-          </div>
-        </div>
+      {meta && meta.totalPages > 1 && (
+        <nav className="d-flex justify-content-center gap-2 my-4" aria-label="Pages">
+          <button className="filter-pill" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            ← Previous
+          </button>
+          <span className="align-self-center">
+            Page {meta.page} of {meta.totalPages}
+          </span>
+          <button className="filter-pill" disabled={page >= meta.totalPages} onClick={() => setPage((p) => p + 1)}>
+            Next →
+          </button>
+        </nav>
       )}
     </div>
   );

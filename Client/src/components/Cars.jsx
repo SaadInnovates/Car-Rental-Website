@@ -20,9 +20,7 @@ import {
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import "../styles/Cars.css";
-import axios from "axios";
-
-const API_BASE = "http://localhost:5000/api";
+import { carsApi } from "../api";
 
 const INITIAL_FILTERS = {
   city: "",
@@ -65,14 +63,17 @@ const Cars = () => {
   const luxuryScrollRef = useRef(null);
 
   const [cars, setCars] = useState([]);
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const [loading, setLoading] = useState(false);
+  const [meta, setMeta] = useState(null);
+  const [error, setError] = useState("");
+  const [filters, setFilters] = useState(INITIAL_FILTERS); // what the form shows
+  const [applied, setApplied] = useState(INITIAL_FILTERS); // what was last searched
+  const [brandOptions, setBrandOptions] = useState(popularBrands);
+  const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
-  const [wishlist, setWishlist] = useState(new Set());
 
   // Pagination
   const [page, setPage] = useState(1);
-  const limit = 20; // adjust as needed
+  const limit = 20;
 
   // Price formatter memoized
   const priceFormatter = useMemo(
@@ -86,27 +87,30 @@ const Cars = () => {
   );
 
   // ========== API Calls ==========
-  const fetchCars = useCallback(
-    async (params = {}) => {
-      try {
-        setLoading(true);
-        const res = await axios.get(`${API_BASE}/cars`, {
-          params: { limit, page, ...params },
-        });
-        setCars(Array.isArray(res.data) ? res.data : []);
-      } catch (err) {
-        console.error("Error fetching cars:", err);
-        setCars([]);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [page]
-  );
-
+  // Searches when the user presses Search (applied changes) or loads the next page.
   useEffect(() => {
-    fetchCars(filters);
-  }, [fetchCars, filters]);
+    let cancelled = false;
+    carsApi
+      .search(toParams(applied, page, limit))
+      .then((res) => {
+        if (cancelled) return;
+        setCars((prev) => (page === 1 ? res.data : [...prev, ...res.data]));
+        setMeta(res.meta);
+      })
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [applied, page]);
+
+  // Brand chips come from the cars actually listed.
+  useEffect(() => {
+    carsApi
+      .filters()
+      .then((f) => f.brands?.length && setBrandOptions(f.brands))
+      .catch(() => {});
+  }, []);
 
   // ========== Handlers ==========
   const handleChange = useCallback((e) => {
@@ -124,14 +128,28 @@ const Cars = () => {
   }, []);
 
   const handleSearch = useCallback(() => {
-    setPage(1); // reset to first page
-    fetchCars(filters);
-  }, [filters, fetchCars]);
+    if (filters.startDate && filters.endDate && filters.endDate < filters.startDate) {
+      setError("The return date must be on or after the pick-up date.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    setPage(1);
+    setApplied({ ...filters });
+  }, [filters]);
 
   const handleReset = useCallback(() => {
     setFilters(INITIAL_FILTERS);
+    setLoading(true);
+    setApplied(INITIAL_FILTERS);
     setPage(1);
   }, []);
+
+  // Rental length for the searched dates, used to show trip totals.
+  const tripDays = useMemo(() => {
+    if (!applied.startDate || !applied.endDate) return 0;
+    return Math.round((Date.parse(applied.endDate) - Date.parse(applied.startDate)) / 86400000) + 1;
+  }, [applied.startDate, applied.endDate]);
 
   const scroll = useCallback((ref, direction) => {
     if (!ref.current) return;
@@ -139,20 +157,9 @@ const Cars = () => {
     ref.current.scrollBy({ left: amount, behavior: "smooth" });
   }, []);
 
-  const toggleWishlist = useCallback((carId) => {
-    setWishlist((prev) => {
-      const newSet = new Set(prev);
-      newSet.has(carId) ? newSet.delete(carId) : newSet.add(carId);
-      return newSet;
-    });
-  }, []);
 
   // ========== Image Helper ==========
-  const getImageUrl = useCallback((car) => {
-    const imagePath = car.image || car.images?.[0]?.image_url;
-    if (!imagePath) return null;
-    return `http://localhost:5000/${imagePath}`;
-  }, []);
+  const getImageUrl = useCallback((car) => car.image_url || null, []);
 
   const formatPrice = useCallback(
     (price) => priceFormatter.format(price || 0),
@@ -163,8 +170,8 @@ const Cars = () => {
   const renderCarCard = useCallback(
     (car, showFeatures = false, index) => {
       const imageUrl = getImageUrl(car);
-      const isInWishlist = wishlist.has(car.id);
-      const rating = Number(car.rating) || 4.8;
+      const rating = Number(car.rating) || 0;
+      const reviewCount = Number(car.review_count) || 0;
 
       return (
         <div
@@ -220,59 +227,69 @@ const Cars = () => {
               <h3>
                 {car.brand} {car.model}
               </h3>
-              <div className="car-rating">
-                <FaStar className="star-icon" />
-                <span
-                  style={{
-                    color: rating >= 4.5 ? "green" : "orange",
-                    fontWeight: "bold",
-                  }}
-                >
-                  {rating.toFixed(1)}
-                </span>
-                <span className="review-count">
-                  ({car.review_count || 120})
-                </span>
-              </div>
+              {reviewCount > 0 ? (
+                <div className="car-rating">
+                  <FaStar className="star-icon" />
+                  <span
+                    style={{
+                      color: rating >= 4.5 ? "green" : "orange",
+                      fontWeight: "bold",
+                    }}
+                  >
+                    {rating.toFixed(1)}
+                  </span>
+                  <span className="review-count">({reviewCount})</span>
+                </div>
+              ) : (
+                <div className="car-rating">
+                  <span className="review-count">New</span>
+                </div>
+              )}
             </div>
 
             <p className="car-location">
-              <FaMapMarkerAlt /> {car.city || "Los Angeles, CA"}
+              <FaMapMarkerAlt /> {car.city}
             </p>
 
-            {showFeatures && car.features && (
+            {showFeatures && (car.seats || car.transmission || car.fuel_type) && (
               <div className="car-features">
-                <div className="feature">
-                  <FaUserFriends />
-                  <span>{car.seats || 5} seats</span>
-                </div>
-                <div className="feature">
-                  <FaCog />
-                  <span>{car.transmission || "Automatic"}</span>
-                </div>
-                <div className="feature">
-                  <FaGasPump />
-                  <span>{car.fuel_type || "Gasoline"}</span>
-                </div>
+                {car.seats && (
+                  <div className="feature">
+                    <FaUserFriends />
+                    <span>{car.seats} seats</span>
+                  </div>
+                )}
+                {car.transmission && (
+                  <div className="feature">
+                    <FaCog />
+                    <span>{car.transmission}</span>
+                  </div>
+                )}
+                {car.fuel_type && (
+                  <div className="feature">
+                    <FaGasPump />
+                    <span>{car.fuel_type}</span>
+                  </div>
+                )}
               </div>
             )}
 
             <div className="car-price">
               <div className="price-per-day">
-                <span className="price">
-                  {formatPrice(car.price_per_day || 89)}
-                </span>
+                <span className="price">{formatPrice(car.price_per_day)}</span>
                 <span className="price-label">/ day</span>
               </div>
-              <span className="total-price">
-                Total: {formatPrice((car.price_per_day || 89) * 3)}
-              </span>
+              {tripDays > 0 && (
+                <span className="total-price">
+                  {tripDays} day{tripDays === 1 ? "" : "s"}: {formatPrice(car.price_per_day * tripDays)}
+                </span>
+              )}
             </div>
           </div>
         </div>
       );
     },
-    [getImageUrl, wishlist, navigate, formatPrice]
+    [getImageUrl, navigate, formatPrice, tripDays]
   );
 
   // ========== Derived Lists ==========
@@ -352,7 +369,7 @@ const Cars = () => {
           </div>
 
           <div className="popular-filters">
-            {popularBrands.slice(0, 5).map((brand) => (
+            {brandOptions.slice(0, 8).map((brand) => (
               <button
                 key={brand}
                 className={`filter-chip ${
@@ -422,8 +439,7 @@ const Cars = () => {
                   <option value="">Recommended</option>
                   <option value="price_asc">Price: Low to High</option>
                   <option value="price_desc">Price: High to Low</option>
-                  <option value="rating_desc">Highest Rated</option>
-                  <option value="reviews_desc">Most Reviews</option>
+                  <option value="rating">Highest Rated</option>
                 </select>
               </div>
 
@@ -469,7 +485,7 @@ const Cars = () => {
       {/* All Cars */}
       <div className="section all-cars-section">
         <div className="section-header">
-          <h2>All Available Cars ({otherCars.length})</h2>
+          <h2>All Available Cars ({meta?.total ?? otherCars.length})</h2>
           <div className="results-info">
             {filters.city && (
               <span className="location-tag">{filters.city}</span>
@@ -486,7 +502,8 @@ const Cars = () => {
           </div>
         </div>
 
-        {loading ? (
+        {error && <div className="alert alert-danger">{error}</div>}
+        {loading && page === 1 ? (
           <div className="loading-container">
             <div className="loading-spinner"></div>
             <p>Finding the perfect cars for you...</p>
@@ -509,9 +526,36 @@ const Cars = () => {
             )}
           </div>
         )}
+        {meta && meta.page < meta.totalPages && (
+          <div className="text-center my-4">
+            <button className="apply-filters" disabled={loading} onClick={() => {
+              setLoading(true);
+              setPage((p) => p + 1);
+            }}>
+              {loading ? "Loading..." : "Load more cars"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
 };
+
+/** Form filters → API query params (empty values dropped). */
+function toParams(f, page, limit) {
+  const params = {
+    page,
+    limit,
+    city: f.city.trim(),
+    brand: f.brand.join(","),
+    type: f.car_type,
+    minPrice: f.minPrice,
+    maxPrice: f.maxPrice,
+    startDate: f.startDate && f.endDate ? f.startDate : "",
+    endDate: f.startDate && f.endDate ? f.endDate : "",
+    sort: f.sort || "newest",
+  };
+  return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v != null));
+}
 
 export default Cars;

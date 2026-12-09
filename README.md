@@ -1,91 +1,91 @@
-# Car Rental Website 🚗
+# AutoInnovates — Car Rental Marketplace
 
-This repository contains the codebase for a comprehensive Car Rental Website. It provides a platform for users to browse, book, and manage car rentals, and for administrators to manage inventory and bookings.
+Renters find and book cars listed by local hosts; hosts manage listings, availability and booking requests; admins moderate users, listings, bookings and support.
 
-View Project Demo here:
-https://www.linkedin.com/posts/muhammad-saad-zubair-023a90292_techinnovation-careergrowth-professionaldevelopment-activity-7417942847187775488-prD4?utm_source=share&utm_medium=member_desktop&rcm=ACoAAEb-sRsBMOjABwksdedgc4FU-Mu557RXnVs
+- **Client**: React 19 + Vite SPA → deployed on **Vercel**
+- **API**: Node 22 + Express 5 + Drizzle ORM → deployed on **Render**
+- **Database**: PostgreSQL on **Supabase**
+- **Images**: **Cloudflare R2**
 
-## 🌟 Features
+How the code is organized and why: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-*   **User-Friendly Interface:** Intuitive design for easy navigation and car selection.
-*   **Car Browsing & Search:** Explore available vehicles with detailed descriptions and filters.
-*   **Booking System:** Seamlessly book cars for desired rental periods.
-*   **User Authentication:** Secure login and registration for personalized experiences.
-*   **Admin Dashboard:** Comprehensive tools for managing cars, bookings, and users.
-*   **Responsive Design:** Optimized for viewing on various devices (desktops, tablets, mobile).
+## Run it locally
 
-## 🚀 Installation
-
-To get a local copy up and running, follow these steps:
-
-### Prerequisites
-
-Ensure you have Node.js and npm (or yarn) installed on your machine.
+Prerequisites: Node 20.11+ and Docker (for Postgres).
 
 ```bash
-# Check Node.js version
-node -v
-# Check npm version
-npm -v
-```
+# 1. Database (Postgres 17, same major version as Supabase)
+docker run -d --name autoinn-pg -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=autoinnovates -p 54329:5432 postgres:17-alpine
 
-### Cloning the Repository
+# 2. API
+cd Server
+cp .env.example .env          # defaults work for local dev; set JWT_SECRET to a long random string
+npm install
+npm run db:migrate
+ADMIN_PASSWORD='choose-a-strong-one' npm run db:seed:admin -- admin@example.com "Admin"
+npm run dev                   # http://localhost:5000/api/v1/health
 
-Clone the repository to your local machine:
-
-```bash
-git clone https://github.com/SaadInnovates/Car-Rental-Website.git
-cd Car-Rental-Website
-```
-
-### Installing Dependencies
-
-Navigate to the `Client` directory and install the project dependencies:
-
-```bash
+# 3. Client (second terminal)
 cd Client
 npm install
+npm run dev                   # http://localhost:5173
 ```
 
-### Running the Application
+In development, emails (verification links, password resets) are **printed in the API console** instead of sent (`MAIL_DRIVER=log`), and uploaded images are stored in `Server/uploads/` (`STORAGE_DRIVER=local`).
 
-Start the development server:
+### Tests
 
 ```bash
-npm run dev
+docker exec autoinn-pg psql -U postgres -c "create database autoinnovates_test"   # once
+cd Server && npm test
 ```
 
-The application will be accessible at `http://localhost:5173` (or another port specified by Vite).
+The suite runs against a real Postgres: auth flows, permissions, double-booking races, payments, uploads and support privacy. CI (`.github/workflows/ci.yml`) runs lint, tests and the client build on every push and PR.
 
-## 💡 Usage
+### Changing the database
 
-Once the application is running, you can:
+Edit `Server/src/db/schema.js`, then:
 
-1.  **Browse Cars:** Visit the homepage to see available rental vehicles.
-2.  **View Details:** Click on a car to view its specifications, features, and pricing.
-3.  **Book a Car:** Select dates and complete the booking process.
-4.  **Admin Access:** If you have administrator privileges, access the `AdminDashboard` to manage the system.
+```bash
+npm run db:generate -- --name=describe_the_change   # writes a SQL migration in Server/drizzle/
+npm run db:migrate
+```
 
-## 🤝 Contributing
+Commit the generated SQL. Never edit a migration that has already been deployed.
 
-Contributions are welcome! Please follow these guidelines:
+## Deploy
 
-1.  **Fork the Project:** Create a fork of this repository.
-2.  **Create a Branch:** Make your changes on a new branch (`git checkout -b feature/YourFeatureName`).
-3.  **Commit Changes:** Commit your changes (`git commit -m 'Add some YourFeatureName'`).
-4.  **Push to Branch:** Push to your branch (`git push origin feature/YourFeatureName`).
-5.  **Open a Pull Request:** Submit a pull request detailing your changes.
+Do these in order; each step needs a value from the previous one.
 
-Please ensure your code adheres to the project's coding standards.
+### 1. Supabase (database)
+1. Create a project. Pick the region closest to your users, and use the same region for Render.
+2. **Connect → Session pooler**: copy the URI. This is `DATABASE_URL`. (Render has no IPv6, and Supabase's direct connection is IPv6-only, so use the pooler.)
+3. Optional, for full TLS verification: **Settings → Database → SSL** → download the CA certificate; its text is `DB_SSL_CA`.
+4. Apply the schema from your machine: `DATABASE_URL='<pooler uri>' npm run db:migrate` in `Server/`.
+5. Create the first admin the same way: `DATABASE_URL='<pooler uri>' ADMIN_PASSWORD='…' npm run db:seed:admin -- you@domain.com "Your Name"`.
 
-## 📜 License
+### 2. Cloudflare R2 (images)
+1. **R2 → Create bucket** `autoinnovates-images`.
+2. Bucket **Settings → Public access**: connect a custom domain (recommended, cached by Cloudflare's CDN) or enable the `r2.dev` URL for testing. That URL is `R2_PUBLIC_URL`.
+3. **R2 → Manage API tokens → Create**: *Object Read & Write*, scoped to this bucket. Note the Access Key ID, Secret and your Account ID.
 
-This project is not currently licensed.
+### 3. Render (API)
+1. **New → Blueprint** → select this repo. It reads [`render.yaml`](render.yaml).
+2. Fill in the secret values it asks for: `DATABASE_URL`, `CLIENT_URL` (your Vercel URL, you can update it after step 4), SMTP settings, `SUPPORT_INBOX`, and the R2 keys. `JWT_SECRET` is generated for you.
+3. Deploy. Migrations run before each release (`preDeployCommand`); `GET /api/v1/health` must return `{"status":"ok"}`.
 
----
+SMTP: any provider works (Resend, Postmark, Brevo, Gmail with an app password, …). Use a sender domain with SPF/DKIM set up or mail will land in spam.
 
-<p align="center">
-  <a href="https://readmeforge.app?utm_source=badge">
-    <img src="https://readmeforge.app/badge.svg" alt="Made with ReadmeForge" height="20">
-  </a>
-</p>
+### 4. Vercel (client)
+1. **Add New → Project** → import the repo, **Root Directory: `Client`**. Framework preset: Vite.
+2. Environment variable `VITE_API_URL` = your Render URL (e.g. `https://autoinnovates-api.onrender.com`).
+3. Deploy, then put the Vercel URL into Render's `CLIENT_URL` (and any preview/custom domains into `CORS_ORIGINS`).
+
+### Scaling notes
+- The API is stateless: add Render instances freely. Keep `instances × DB_POOL_MAX` below the Supabase pooler's connection limit.
+- Rate limits are per instance (in memory). With several instances, switch to a shared store (Redis); see `Server/src/middleware/rateLimit.js`.
+- Images are served by Cloudflare's CDN and never pass through the API.
+
+## License
+
+Not currently licensed.

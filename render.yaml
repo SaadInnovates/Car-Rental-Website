@@ -1,0 +1,61 @@
+# Render Blueprint for the API. Render dashboard → New → Blueprint → pick this repo.
+# Secrets marked `sync: false` are entered once in the dashboard and never committed.
+services:
+  - type: web
+    name: autoinnovates-api
+    runtime: node
+    rootDir: Server
+    plan: starter # free instances sleep after inactivity; starter stays up
+    region: singapore # pick the region closest to your Supabase project
+    buildCommand: npm ci --omit=dev
+    # Runs before each deploy goes live; a failed migration stops the deploy (paid instance types only —
+    # on the free plan, run `npm run db:migrate` yourself against Supabase before deploying).
+    preDeployCommand: npm run db:migrate
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_POOL_MAX
+        value: "10"
+      - key: DATABASE_URL # Supabase → Connect → Session pooler URI
+        sync: false
+      - key: DB_SSL_CA # optional: Supabase CA certificate for full TLS verification
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL # e.g. https://autoinnovates.vercel.app
+        sync: false
+      - key: CORS_ORIGINS # optional extra origins, comma-separated
+        sync: false
+      - key: MAIL_DRIVER
+        value: smtp
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: SUPPORT_INBOX
+        sync: false
+      - key: STORAGE_DRIVER
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        value: autoinnovates-images
+      - key: R2_PUBLIC_URL
+        sync: false

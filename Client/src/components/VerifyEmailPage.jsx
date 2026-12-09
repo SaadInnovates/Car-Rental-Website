@@ -1,39 +1,39 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { verifyEmail, resendVerificationEmail } from "../services/authService";
+import { authApi } from "../api";
+import { AuthContext } from "../context/AuthContext";
 import "../styles/VerifyEmailPage.css";
 
 const VerifyEmailPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [status, setStatus] = useState("Verifying your email...");
-  const [showResend, setShowResend] = useState(false);
+  const hasToken = new URLSearchParams(location.search).has("token");
+  const [status, setStatus] = useState(
+    hasToken ? "Verifying your email..." : "Enter your email and we'll send you a new verification link."
+  );
+  const [showResend, setShowResend] = useState(!hasToken);
   const [emailInput, setEmailInput] = useState("");
+  const { login } = useContext(AuthContext);
+  const started = useRef(false); // tokens are single-use: don't verify twice in StrictMode
 
   useEffect(() => {
     const token = new URLSearchParams(location.search).get("token");
 
-    if (!token) {
-      setTimeout(() => {
-        setStatus("Invalid verification link.");
-        navigate("/signup");
-      }, 0);
-      return;
-    }
+    if (!token || started.current) return;
+    started.current = true;
 
-    const verify = async () => {
-      try {
-        const res = await verifyEmail(token);
-        setStatus(res?.message || "Email verified successfully!");
-        setTimeout(() => navigate("/login"), 2000);
-      } catch (err) {
-        setStatus(err?.message || "Invalid or expired verification link.");
+    authApi
+      .verifyEmail(token)
+      .then(({ user, token: jwt }) => {
+        login(user, jwt); // the link proves the email, so sign them straight in
+        setStatus("Email verified! Taking you to the site...");
+        setTimeout(() => navigate("/"), 1500);
+      })
+      .catch((err) => {
+        setStatus(err.message);
         setShowResend(true);
-      }
-    };
-
-    verify();
-  }, [location.search, navigate]);
+      });
+  }, [location.search, navigate, login]);
 
   const handleResend = async () => {
     if (!emailInput) {
@@ -42,8 +42,8 @@ const VerifyEmailPage = () => {
     }
 
     try {
-      await resendVerificationEmail(emailInput);
-      setStatus("Verification email resent! Please check your inbox.");
+      await authApi.resendVerification(emailInput);
+      setStatus("If that account still needs verifying, a new link is on its way. Check your inbox.");
       setShowResend(false);
       setTimeout(() => navigate("/login"), 3000);
     } catch (err) {

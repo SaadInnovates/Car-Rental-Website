@@ -1,7 +1,7 @@
-import React, { useContext, useState } from "react";
+import { useContext, useState } from "react";
 import { AuthContext } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
-import axios from "../utils/axios"; // our custom axios
+import { meApi } from "../api";
 import "../styles/BecomeHost.css";
 
 const BecomeHost = () => {
@@ -17,15 +17,11 @@ const BecomeHost = () => {
 
     try {
       setLoading(true);
-      const res = await axios.post("/users/become-host"); // token auto-attached
-      const updatedUser = res.data.user;
-
-      // Update AuthContext & localStorage
-      login(updatedUser, localStorage.getItem("token"));
-      alert("Congratulations! You are now a host.");
+      const { user: updatedUser, token } = await meApi.becomeHost();
+      login(updatedUser, token); // new token carries the host role
       navigate("/host/dashboard");
     } catch (err) {
-      alert(err.response?.data?.message || "Something went wrong.");
+      alert(err.message);
     } finally {
       setLoading(false);
     }

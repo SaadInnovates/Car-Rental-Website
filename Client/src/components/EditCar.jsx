@@ -1,213 +1,100 @@
-import { useEffect, useState, useContext } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { AuthContext } from "../context/AuthContext";
-import CarForm from "../components/CarForm";
+import CarForm from "./CarForm";
+import { hostApi } from "../api";
+import { EMPTY_CAR, FEATURE_CATEGORIES, carToForm, formToCar } from "../utils/car";
 import "../styles/EditCar.css";
 import "../styles/AddEditCar.css";
 
-// Feature categories
-const categories = {
-  Safety: [
-    { key: "airbags", label: "Airbags", icon: "bi-shield-check" },
-    { key: "abs", label: "ABS", icon: "bi-sliders" },
-    { key: "backup_camera", label: "Backup camera", icon: "bi-camera-video" },
-    { key: "blind_spot_monitor", label: "Blind spot monitor", icon: "bi-eye" },
-    { key: "traction_control", label: "Traction control", icon: "bi-snow" },
-  ],
-  Comfort: [
-    { key: "ac", label: "Air conditioning", icon: "bi-thermometer-snow" },
-    { key: "premium_audio", label: "Premium audio", icon: "bi-music-note" },
-    { key: "bluetooth", label: "Bluetooth", icon: "bi-bluetooth" },
-    { key: "usb_ports", label: "USB ports", icon: "bi-usb-plug" },
-    { key: "sunroof", label: "Sunroof", icon: "bi-brightness-high" },
-  ],
-  Convenience: [
-    { key: "keyless_entry", label: "Keyless entry", icon: "bi-key" },
-    { key: "push_start", label: "Push start", icon: "bi-play-circle" },
-    { key: "parking_sensors", label: "Parking sensors", icon: "bi-camera" },
-    { key: "cruise_control", label: "Cruise control", icon: "bi-speedometer" },
-    { key: "auto_headlights", label: "Auto headlights", icon: "bi-lightbulb" },
-  ],
-};
-
 const EditCar = () => {
   const { id } = useParams();
-  const { token } = useContext(AuthContext);
   const navigate = useNavigate();
   const location = useLocation();
+  const isFromAdmin = location.state?.from === "admin" || location.pathname.startsWith("/admin");
 
-  // Check if coming from admin
-  const fromState = location.state?.from;
-  const isFromAdmin =
-    fromState === "admin" || location.pathname.startsWith("/admin");
-
-  const [data, setData] = useState({
-    brand: "",
-    model: "",
-    year: "",
-    car_type: "",
-    city: "",
-    price_per_day: "",
-    description: "",
-    seats: "",
-    transmission: "",
-    fuel_type: "",
-    features_json: {
-      Safety: {},
-      Comfort: {},
-      Convenience: {},
-    },
-  });
-
-  const goBack = () => {
-    if (isFromAdmin) {
-      navigate("/admin/dashboard", { state: { activeTab: "cars" } });
-    } else {
-      navigate("/host/dashboard");
-    }
-  };
-
+  const [data, setData] = useState(EMPTY_CAR);
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
+  const [notice, setNotice] = useState(
+    location.state?.created ? { type: "success", text: "Car created. Now add some photos." } : null
+  );
+
+  const goBack = () =>
+    navigate(isFromAdmin ? "/admin/dashboard" : "/host/dashboard", isFromAdmin ? { state: { activeTab: "cars" } } : undefined);
 
   useEffect(() => {
-    fetch(`http://localhost:5000/api/host/cars/${id}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json())
+    hostApi
+      .getCar(id)
       .then((car) => {
-        setData({
-          brand: car.brand,
-          model: car.model,
-          year: car.year,
-          car_type: car.car_type,
-          city: car.city,
-          price_per_day: car.price_per_day,
-          description: car.description,
-          seats: car.seats,
-          transmission: car.transmission,
-          fuel_type: car.fuel_type,
-          features_json: {
-            Safety: car.features_json?.Safety || {},
-            Comfort: car.features_json?.Comfort || {},
-            Convenience: car.features_json?.Convenience || {},
-          },
-        });
-        setImages(car.images || []);
-      });
-  }, [id, token]);
+        setData(carToForm(car));
+        setImages(car.images ?? []);
+      })
+      .catch((err) => setNotice({ type: "error", text: err.message }));
+  }, [id]);
 
   const submit = async (e) => {
     e.preventDefault();
     setLoading(true);
-
+    setNotice(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/host/cars/${id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Failed to update car");
-      }
-
-      // Redirect based on where user came from
+      await hostApi.updateCar(id, formToCar(data));
       goBack();
     } catch (err) {
-      alert(err.message);
+      setNotice({ type: "error", text: err.message });
       setLoading(false);
     }
   };
 
   const uploadImage = async (file) => {
+    if (file.size > 5 * 1024 * 1024) {
+      setNotice({ type: "error", text: "Images must be 5 MB or smaller." });
+      return;
+    }
     setImageUploading(true);
+    setNotice(null);
     try {
-      const fd = new FormData();
-      fd.append("image", file);
-
-      const res = await fetch(
-        `http://localhost:5000/api/host/cars/${id}/image`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: fd,
-        }
-      );
-
-      if (!res.ok) {
-        throw new Error("Failed to upload image");
-      }
-
-      const img = await res.json();
+      const img = await hostApi.addImage(id, file);
       setImages((prev) => [...prev, img]);
     } catch (err) {
-      alert("Failed to upload image: " + err.message);
+      setNotice({ type: "error", text: err.message });
     } finally {
       setImageUploading(false);
     }
   };
 
   const deleteImage = async (imageId) => {
+    if (!window.confirm("Delete this photo?")) return;
     try {
-      const res = await fetch(
-        `http://localhost:5000/api/host/cars/${id}/image/${imageId}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-
-      if (!res.ok) {
-        throw new Error("Failed to delete image");
-      }
-
-      setImages(images.filter((img) => img.id !== imageId));
+      await hostApi.deleteImage(id, imageId);
+      setImages((prev) => prev.filter((img) => img.id !== imageId));
     } catch (err) {
-      alert("Failed to delete image: " + err.message);
+      setNotice({ type: "error", text: err.message });
     }
   };
 
   return (
     <div className="edit-car-page">
       <div className="page-header">
-        <button
-          className="back-button"
-          onClick={() =>
-            isFromAdmin
-              ? navigate("/admin/dashboard")
-              : navigate("/host/dashboard")
-          }
-        >
+        <button className="back-button" onClick={goBack}>
           ← Back to {isFromAdmin ? "Admin Dashboard" : "Host Dashboard"}
         </button>
         <h1>Edit Car</h1>
         {isFromAdmin && <span className="admin-badge">Admin Mode</span>}
-
-        <div className="actions">
-          <button className="btn-finish" onClick={goBack}>
-            {isFromAdmin ? "Back to Admin Dashboard" : "Back to Host Dashboard"}
-          </button>
-        </div>
       </div>
+
+      {notice && <div className={`alert ${notice.type === "error" ? "alert-danger" : "alert-success"}`}>{notice.text}</div>}
 
       <CarForm
         data={data}
         setData={setData}
         images={images}
-        setImages={setImages}
         uploadImage={uploadImage}
         deleteImage={deleteImage}
         onSubmit={submit}
         loading={loading}
         imageUploading={imageUploading}
-        categories={categories}
-        isFromAdmin={isFromAdmin}
+        categories={FEATURE_CATEGORIES}
       />
     </div>
   );

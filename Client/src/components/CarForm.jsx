@@ -7,7 +7,8 @@ const CarForm = ({
   loading,
   images = [],
   uploadImage,
-  setImages,
+  deleteImage,
+  imageUploading = false,
   categories = {}, // feature categories passed from parent
 }) => {
   const handleChange = (e) => {
@@ -61,6 +62,7 @@ const CarForm = ({
         <input
           name="year"
           type="number"
+          min="1950" max="2100"
           value={data.year || ""}
           onChange={handleChange}
           placeholder="Year"
@@ -87,6 +89,7 @@ const CarForm = ({
         <input
           name="price_per_day"
           type="number"
+          min="0.01" step="0.01"
           value={data.price_per_day || ""}
           onChange={handleChange}
           placeholder="Price / Day"
@@ -99,6 +102,7 @@ const CarForm = ({
         <input
           name="seats"
           type="number"
+          min="1" max="60"
           value={data.seats || ""}
           onChange={handleChange}
           placeholder="Seats"
@@ -158,14 +162,16 @@ const CarForm = ({
       {uploadImage && (
         <div className="image-upload-section">
           <label className="upload-btn">
-            Upload Car Image
+            {imageUploading ? "Uploading..." : "Upload Car Image"}
             <input
               type="file"
               onChange={handleFileChange}
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              disabled={imageUploading}
               hidden
             />
           </label>
+          <small className="text-muted d-block">JPEG, PNG, WebP or AVIF, up to 5 MB, max 10 photos.</small>
 
           {images.length === 0 ? (
             <p className="no-images">No image uploaded yet.</p>
@@ -173,39 +179,13 @@ const CarForm = ({
             <div className="image-preview-grid full">
               {images.map((img) => (
                 <div className="image-preview-card" key={img.id}>
-                  <img
-                    src={`http://localhost:5000/${img.image_url}`}
-                    alt="Car"
-                  />
-                  {setImages && (
+                  <img src={img.image_url} alt="Car" />
+                  {deleteImage && (
                     <button
                       type="button"
                       className="delete-image-btn"
-                      onClick={async () => {
-                        if (
-                          !window.confirm(
-                            "Are you sure you want to delete this image?"
-                          )
-                        )
-                          return;
-                        try {
-                          await fetch(
-                            `http://localhost:5000/api/host/cars/${img.car_id}/image/${img.id}`,
-                            {
-                              method: "DELETE",
-                              headers: {
-                                Authorization: `Bearer ${localStorage.getItem(
-                                  "token"
-                                )}`,
-                              },
-                            }
-                          );
-                          setImages(images.filter((i) => i.id !== img.id));
-                        } catch (err) {
-                          console.error(err);
-                          alert("Failed to delete image");
-                        }
-                      }}
+                      aria-label="Delete photo"
+                      onClick={() => deleteImage(img.id)}
                     >
                       &times;
                     </button>

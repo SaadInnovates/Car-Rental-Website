@@ -10,208 +10,130 @@ import {
 import { Bar } from "react-chartjs-2";
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { AuthContext } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { format } from "date-fns";
+import { hostApi } from "../api";
 import "../styles/HostDashboard.css";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 
+/** 'YYYY-MM-DD' ↔ local Date (avoids the UTC off-by-one of new Date('YYYY-MM-DD')). */
+const parseDay = (s) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const dayKey = (d) => format(d, "yyyy-MM-dd");
+
 const HostDashboard = () => {
-  const { user, token, logout } = useContext(AuthContext);
+  const { user } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [cars, setCars] = useState([]);
   const [bookings, setBookings] = useState([]);
-  const [earnings, setEarnings] = useState(0);
+  const [stats, setStats] = useState(null);
   const [monthlyEarnings, setMonthlyEarnings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(null);
 
   const [selectedCar, setSelectedCar] = useState(null);
   const [blockedDates, setBlockedDates] = useState([]);
   const [startDate, setStartDate] = useState(null);
   const [endDate, setEndDate] = useState(null);
-  const [showBlockPanel, setShowBlockPanel] = useState(false); // toggle block panel
+  const [showBlockPanel, setShowBlockPanel] = useState(false);
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
+  const formatDate = (d) =>
+    parseDay(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+
+  /* ================= LOAD ================= */
+  const loadAll = useCallback(async () => {
+    try {
+      const [dash, carPage, bookingPage] = await Promise.all([
+        hostApi.dashboard(),
+        hostApi.cars({ limit: 100 }),
+        hostApi.bookings({ limit: 50 }),
+      ]);
+      setStats(dash.stats);
+      setMonthlyEarnings(dash.monthly_earnings);
+      setCars(carPage.data);
+      setBookings(bookingPage.data);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const run = async (key, fn) => {
+    setBusy(key);
+    setError("");
+    try {
+      await fn();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /* ================= CAR ACTIONS ================= */
+  const toggleAvailability = (carId, current) =>
+    run(`car-${carId}`, async () => {
+      const updated = await hostApi.updateCar(carId, { is_available: !current });
+      setCars((prev) => prev.map((c) => (c.id === carId ? { ...c, ...updated } : c)));
+    });
+
+  const deleteCar = (carId) => {
+    if (!window.confirm("Delete this car and its photos permanently?")) return;
+    run(`car-${carId}`, async () => {
+      await hostApi.deleteCar(carId);
+      setCars((prev) => prev.filter((c) => c.id !== carId));
+      if (selectedCar?.id === carId) setShowBlockPanel(false);
     });
   };
 
-  /* ================= FETCH DASHBOARD ================= */
-  useEffect(() => {
-    if (!token) return;
-
-    const fetchAll = async () => {
-      try {
-        const dashboardRes = await fetch(
-          "http://localhost:5000/api/host/dashboard",
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        const dashboardData = await dashboardRes.json();
-        if (!dashboardRes.ok) throw new Error(dashboardData.message);
-
-        setCars(dashboardData.cars || []);
-        setBookings(dashboardData.bookings || []);
-        setEarnings(dashboardData.earnings || 0);
-        setMonthlyEarnings(dashboardData.monthlyEarnings || []);
-      } catch (err) {
-        console.error(err.message);
-        alert("Session expired. Please login again.");
-        logout();
-        navigate("/login");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchAll();
-  }, [token, logout, navigate]);
-
-  /* ================= CAR ACTIONS ================= */
-  const toggleAvailability = async (carId, currentStatus) => {
-    try {
-      const res = await fetch(
-        `http://localhost:5000/api/host/cars/${carId}/availability`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ is_available: !currentStatus }),
-        }
-      );
-      const updatedCar = await res.json();
-      if (!res.ok) throw new Error(updatedCar.message);
-      setCars((prev) => prev.map((c) => (c.id === carId ? updatedCar : c)));
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
-  const deleteCar = async (carId) => {
-    if (!window.confirm("Delete this car permanently?")) return;
-    try {
-      const res = await fetch(`http://localhost:5000/api/host/cars/${carId}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error("Delete failed");
-      setCars((prev) => prev.filter((c) => c.id !== carId));
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
   /* ================= BOOKING ACTIONS ================= */
-  const updateBookingStatus = async (bookingId, action) => {
-    try {
-      const res = await fetch(
-        `http://localhost:5000/api/host/bookings/${bookingId}/${action}`,
-        { method: "PATCH", headers: { Authorization: `Bearer ${token}` } }
-      );
-      const updated = await res.json();
-      if (!res.ok) throw new Error(updated.message);
-
-      // Merge the updated status into existing booking
-      setBookings((prev) =>
-        prev.map((b) =>
-          b.id === bookingId ? { ...b, status: updated.status } : b
-        )
-      );
-    } catch (err) {
-      alert(err.message);
-    }
-  };
+  // approve can auto-decline overlapping requests and changes stats, so reload everything.
+  const updateBookingStatus = (bookingId, action) =>
+    run(`booking-${bookingId}`, async () => {
+      await hostApi.bookingAction(bookingId, action);
+      await loadAll();
+    });
 
   /* ================= BLOCK/UNBLOCK DATES ================= */
-  const fetchBlockedDates = async (carId) => {
-    try {
-      const car = cars.find((c) => c.id === carId);
-      setSelectedCar(car);
+  const fetchBlockedDates = (carId) =>
+    run(`car-${carId}`, async () => {
+      setSelectedCar(cars.find((c) => c.id === carId));
+      setBlockedDates((await hostApi.blockedDates(carId)).map(parseDay));
+      setShowBlockPanel(true);
+    });
 
-      const res = await fetch(
-        `http://localhost:5000/api/host/cars/${carId}/blocked-dates`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
-
-      setBlockedDates(data.map((d) => new Date(d)));
-      setShowBlockPanel(true); // show panel automatically
-    } catch (err) {
-      alert(err.message);
+  const blockDatesForCar = () => {
+    if (!startDate || !endDate) {
+      setError("Select both a start and an end date.");
+      return;
     }
-  };
-
-  const blockDatesForCar = async () => {
-    if (!startDate || !endDate) return alert("Select both start and end dates");
-    try {
-      const res = await fetch(
-        `http://localhost:5000/api/host/cars/${selectedCar.id}/block-dates`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            start_date: startDate.toLocaleDateString("en-CA"),
-            end_date: endDate.toLocaleDateString("en-CA"),
-          }),
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
-
-      // Refresh blocked dates immediately
-      const blockedRes = await fetch(
-        `http://localhost:5000/api/host/cars/${selectedCar.id}/blocked-dates`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      const blockedData = await blockedRes.json();
-      if (!blockedRes.ok) throw new Error(blockedData.message);
-
-      setBlockedDates(blockedData.map((d) => new Date(d)));
+    run("block", async () => {
+      const dates = await hostApi.blockDates(selectedCar.id, dayKey(startDate), dayKey(endDate));
+      setBlockedDates(dates.map(parseDay));
       setStartDate(null);
       setEndDate(null);
-    } catch (err) {
-      alert(err.message);
-    }
+    });
   };
 
-  const unblockDate = async (date) => {
+  const unblockDate = (date) => {
     if (!window.confirm(`Unblock ${date.toDateString()}?`)) return;
-
-    try {
-      const formattedDate = date.toISOString().split("T")[0]; // always YYYY-MM-DD in UTC
-
-      const res = await fetch(
-        `http://localhost:5000/api/host/cars/${selectedCar.id}/unblock-date`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ date: formattedDate }),
-        }
-      );
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
-
-      // ✅ Update UI immediately with correct date comparison
-      setBlockedDates((prev) =>
-        prev.filter((d) => d.toISOString().split("T")[0] !== formattedDate)
-      );
-    } catch (err) {
-      alert(err.message);
-    }
+    run("block", async () => {
+      const dates = await hostApi.unblockDate(selectedCar.id, dayKey(date));
+      setBlockedDates(dates.map(parseDay));
+    });
   };
 
   /* ================= EARNINGS CHART ================= */
@@ -238,14 +160,6 @@ const HostDashboard = () => {
     },
   };
 
-  if (!user || !["host", "admin"].includes(user.role)) {
-    return (
-      <div className="host-dashboard">
-        <h2>Access Denied</h2>
-      </div>
-    );
-  }
-
   if (loading)
     return (
       <div className="host-dashboard">
@@ -260,6 +174,12 @@ const HostDashboard = () => {
         Welcome back, <strong>{user.name}</strong>
       </p>
 
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          {error}
+        </div>
+      )}
+
       {/* SUMMARY CARDS */}
       <div className="summary-cards">
         <div className="summary-card">
@@ -267,12 +187,16 @@ const HostDashboard = () => {
           <span>{cars.length}</span>
         </div>
         <div className="summary-card">
-          <h3>Total Bookings</h3>
-          <span>{bookings.length}</span>
+          <h3>Pending Requests</h3>
+          <span>{stats?.pending_requests ?? 0}</span>
+        </div>
+        <div className="summary-card">
+          <h3>Upcoming Trips</h3>
+          <span>{stats?.upcoming_trips ?? 0}</span>
         </div>
         <div className="summary-card earnings">
           <h3>Lifetime Earnings</h3>
-          <span>${earnings}</span>
+          <span>${Number(stats?.lifetime_earnings ?? 0).toFixed(2)}</span>
         </div>
       </div>
 
@@ -308,6 +232,11 @@ const HostDashboard = () => {
               </h3>
               <p>{car.city}</p>
               <p className="price">${car.price_per_day}/day</p>
+              {car.review_count > 0 && (
+                <p>
+                  ★ {car.rating.toFixed(1)} ({car.review_count}) · {car.total_trips} trips
+                </p>
+              )}
               <span
                 className={`status-badge ${
                   car.is_available ? "active" : "paused"
@@ -324,6 +253,7 @@ const HostDashboard = () => {
                 </button>
                 <button
                   className="btn warning"
+                  disabled={busy === `car-${car.id}`}
                   onClick={() => toggleAvailability(car.id, car.is_available)}
                 >
                   {car.is_available ? "Pause" : "Unpause"}
@@ -382,7 +312,7 @@ const HostDashboard = () => {
                 excludeDates={blockedDates}
                 placeholderText="End Date"
               />
-              <button className="btn primary" onClick={blockDatesForCar}>
+              <button className="btn primary" onClick={blockDatesForCar} disabled={busy === "block"}>
                 Block Dates
               </button>
             </div>
@@ -396,6 +326,7 @@ const HostDashboard = () => {
                   {blockedDates.map((d, idx) => (
                     <button
                       key={idx}
+                      disabled={busy === "block"}
                       className="date-chip"
                       onClick={() => unblockDate(d)}
                       type="button"
@@ -421,7 +352,9 @@ const HostDashboard = () => {
                 <strong>
                   {b.brand} {b.model}
                 </strong>
-                <p>Renter: {b.renter_name}</p>
+                <p>
+                  Renter: {b.renter_name} · {b.days} day{b.days === 1 ? "" : "s"}
+                </p>
                 <p>
                   {formatDate(b.start_date)} → {formatDate(b.end_date)}
                 </p>
@@ -429,8 +362,9 @@ const HostDashboard = () => {
               <div className="booking-right">
                 <span className={`status ${b.status}`}>{b.status}</span>
                 <p className="price">${b.total_price}</p>
+                {b.payment_status && <small>Payment: {b.payment_status}</small>}
                 {b.status === "pending" && (
-                  <div className="booking-actions">
+                  <div className="booking-actions" aria-busy={busy === `booking-${b.id}`}>
                     <button
                       className="btn primary"
                       onClick={() => updateBookingStatus(b.id, "approve")}
@@ -448,6 +382,7 @@ const HostDashboard = () => {
                 {b.status === "approved" && (
                   <button
                     className="btn success"
+                    disabled={busy === `booking-${b.id}`}
                     onClick={() => updateBookingStatus(b.id, "complete")}
                   >
                     Mark Completed

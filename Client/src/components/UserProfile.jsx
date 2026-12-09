@@ -1,166 +1,76 @@
 import { useContext, useEffect, useState } from "react";
-import { AuthContext } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { AuthContext } from "../context/AuthContext";
+import { meApi } from "../api";
+import { DEFAULT_AVATAR, fallbackImage, imageOr } from "../config";
 import "../styles/UserProfile.css";
+
+const formatDate = (d) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const UserProfile = () => {
   const navigate = useNavigate();
-  const { user: authUser, token, logout } = useContext(AuthContext);
+  const { user, updateUser, logout } = useContext(AuthContext);
 
-  const [user, setUser] = useState(authUser || null);
   const [bookings, setBookings] = useState([]);
   const [editMode, setEditMode] = useState(false);
-  const [imageFile, setImageFile] = useState(null);
-  const [previewImage, setPreviewImage] = useState(null);
+  const [form, setForm] = useState({ name: user?.name ?? "", phone: user?.phone ?? "" });
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(null);
 
-  const [formData, setFormData] = useState({
-    name: authUser?.name || "",
-    phone: authUser?.phone || "",
-    email: authUser?.email || "",
-  });
-
-  /* ================= HELPERS ================= */
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
-
-  const handleAuthError = (message) => {
-    if (
-      message?.includes("Token expired") ||
-      message?.includes("Invalid token")
-    ) {
-      alert("Session expired. Please login again.");
-      logout();
-      navigate("/login");
-    }
-  };
-
-  /* ================= SYNC AUTH USER ================= */
   useEffect(() => {
-    if (authUser) {
-      setUser(authUser);
-      setFormData({
-        name: authUser.name || "",
-        phone: authUser.phone || "",
-        email: authUser.email || "",
-      });
+    meApi
+      .bookings({ limit: 5 })
+      .then((res) => setBookings(res.data))
+      .catch(() => {});
+  }, []);
 
-      setPreviewImage(
-        authUser.profile_image
-          ? `http://localhost:5000/${authUser.profile_image}`
-          : "http://localhost:5000/images/default-avator.png"
-      );
-    }
-  }, [authUser]);
-
-  /* ================= FETCH PROFILE & BOOKINGS ================= */
   useEffect(() => {
-    if (!token) return;
+    if (!editMode && user) setForm({ name: user.name ?? "", phone: user.phone ?? "" });
+  }, [user, editMode]);
 
-    const fetchProfile = async () => {
-      try {
-        const res = await fetch("http://localhost:5000/api/users/profile", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+  const fail = (err) => setNotice({ type: "error", text: err.message });
 
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message);
-
-        setUser(data);
-        setFormData({
-          name: data.name || "",
-          phone: data.phone || "",
-          email: data.email || "",
-        });
-
-        setPreviewImage(
-          data.profile_image
-            ? `http://localhost:5000/${data.profile_image}`
-            : "http://localhost:5000/images/default-avator.png"
-        );
-      } catch (err) {
-        console.error("Profile fetch error:", err.message);
-        handleAuthError(err.message);
-      }
-    };
-
-    const fetchBookings = async () => {
-      try {
-        const res = await fetch("http://localhost:5000/api/users/bookings", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message);
-
-        setBookings(Array.isArray(data) ? data : []);
-      } catch (err) {
-        console.error("Bookings fetch error:", err.message);
-        handleAuthError(err.message);
-      }
-    };
-
-    fetchProfile();
-    fetchBookings();
-  }, [token]);
-
-  /* ================= IMAGE PREVIEW ================= */
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    setImageFile(file);
-    if (file) setPreviewImage(URL.createObjectURL(file));
-  };
-
-  /* ================= UPDATE PROFILE ================= */
-  const handleSave = async () => {
+  const handleAvatar = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return fail(new Error("Image must be 5 MB or smaller."));
+    setAvatarBusy(true);
     try {
-      const form = new FormData();
-      form.append("name", formData.name);
-      form.append("phone", formData.phone);
-      form.append("email", formData.email);
-      if (imageFile) form.append("profile_image", imageFile);
-
-      const res = await fetch("http://localhost:5000/api/users/profile", {
-        method: "PUT",
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
-
-      setUser(data);
-      setEditMode(false);
-      setImageFile(null);
+      updateUser(await meApi.setAvatar(file));
+      setNotice({ type: "success", text: "Profile photo updated." });
     } catch (err) {
-      console.error("Update profile error:", err.message);
-      handleAuthError(err.message);
+      fail(err);
+    } finally {
+      setAvatarBusy(false);
     }
   };
 
-  /* ================= DELETE ACCOUNT ================= */
-  const handleDelete = async () => {
-    if (!window.confirm("This will permanently delete your account.")) return;
-
+  const handleSave = async () => {
+    setSaving(true);
+    setNotice(null);
     try {
-      const res = await fetch("http://localhost:5000/api/users/profile", {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      updateUser(await meApi.update({ name: form.name, phone: form.phone }));
+      setEditMode(false);
+      setNotice({ type: "success", text: "Profile saved." });
+    } catch (err) {
+      fail(err);
+    } finally {
+      setSaving(false);
+    }
+  };
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
-
+  const handleDelete = async () => {
+    const password = window.prompt("This permanently deletes your account, cars and bookings.\nEnter your password to confirm:");
+    if (!password) return;
+    try {
+      await meApi.remove(password);
       logout();
       navigate("/signup");
     } catch (err) {
-      console.error("Delete profile error:", err.message);
-      handleAuthError(err.message);
+      fail(err);
     }
   };
 
@@ -168,78 +78,71 @@ const UserProfile = () => {
 
   return (
     <div className="profile-dashboard">
-      {/* LEFT SIDEBAR */}
       <div className="profile-sidebar">
-        <label className="avatar-click">
+        <label className="avatar-click" title="Change photo">
           <img
-            src={previewImage || "/default-avatar.png"}
+            src={imageOr(user.profile_image, DEFAULT_AVATAR)}
+            onError={fallbackImage(DEFAULT_AVATAR)}
             className="profile-avatar"
             alt="Profile"
+            style={{ opacity: avatarBusy ? 0.5 : 1 }}
           />
-          {editMode && (
-            <input type="file" accept="image/*" onChange={handleImageChange} />
-          )}
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={handleAvatar} hidden />
         </label>
+        <small className="muted">Click the photo to change it</small>
 
         <h2>{user.name}</h2>
         <p>{user.email}</p>
 
-        <button
-          className="btn secondary"
-          onClick={() => setEditMode(!editMode)}
-        >
+        <button className="btn secondary" onClick={() => setEditMode(!editMode)}>
           {editMode ? "Cancel" : "Edit Profile"}
         </button>
-
         <button className="btn danger" onClick={handleDelete}>
           Delete Account
         </button>
       </div>
 
-      {/* PROFILE FORM */}
       <div className="profile-form-card">
         <h3>Profile Settings</h3>
+        {notice && <div className={`alert ${notice.type === "error" ? "alert-danger" : "alert-success"}`}>{notice.text}</div>}
 
         <div className="form-grid">
           <div>
-            <label>Name</label>
+            <label htmlFor="profile-name">Name</label>
             <input
+              id="profile-name"
               disabled={!editMode}
-              value={formData.name}
-              onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
+              value={form.name}
+              maxLength={100}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
           </div>
-
           <div>
-            <label>Phone</label>
+            <label htmlFor="profile-phone">Phone</label>
             <input
+              id="profile-phone"
+              type="tel"
               disabled={!editMode}
-              value={formData.phone}
-              onChange={(e) =>
-                setFormData({ ...formData, phone: e.target.value })
-              }
+              value={form.phone}
+              maxLength={20}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
           </div>
-
           <div className="full">
-            <label>Email</label>
-            <input disabled value={formData.email} />
+            <label htmlFor="profile-email">Email</label>
+            <input id="profile-email" disabled value={user.email} />
           </div>
         </div>
 
         {editMode && (
-          <button className="btn primary" onClick={handleSave}>
-            Save Changes
+          <button className="btn primary" onClick={handleSave} disabled={saving}>
+            {saving ? "Saving..." : "Save Changes"}
           </button>
         )}
       </div>
 
-      {/* RENTAL HISTORY */}
       <div className="profile-history">
-        <h3>Rental History</h3>
-
+        <h3>Recent Rentals</h3>
         {bookings.length > 0 ? (
           bookings.map((b) => (
             <div className="history-item" key={b.id}>

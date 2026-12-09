@@ -5,12 +5,11 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import axios from "axios";
+import { carsApi } from "../api";
+import { DEFAULT_CAR_IMAGE, fallbackImage } from "../config";
 import { FaStar, FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import "../styles/CarCardsSection.css";
-
-const API_BASE = "http://localhost:5000/api";
 
 const CarCardsSection = () => {
   const [cars, setCars] = useState([]);
@@ -22,8 +21,8 @@ const CarCardsSection = () => {
   const fetchCars = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${API_BASE}/cars`);
-      setCars(Array.isArray(res.data) ? res.data : []);
+      const res = await carsApi.search({ sort: "rating", limit: 12 });
+      setCars(res.data);
     } catch (err) {
       console.error("Error fetching cars:", err);
       setCars([]);
@@ -47,11 +46,7 @@ const CarCardsSection = () => {
   }, []);
 
   // ========== Helpers ==========
-  const getImageUrl = useCallback((car) => {
-    const imagePath = car.image || car.images?.[0]?.image_url;
-    if (!imagePath) return "http://localhost:5000/images/default-car.jfif";
-    return `http://localhost:5000/${imagePath}`;
-  }, []);
+  const getImageUrl = useCallback((car) => car.image_url || DEFAULT_CAR_IMAGE, []);
 
   const formatPrice = useMemo(
     () =>
@@ -84,10 +79,7 @@ const CarCardsSection = () => {
             src={getImageUrl(car)}
             alt={`${car.brand} ${car.model}`}
             loading="lazy"
-            onError={(e) => {
-              e.target.onerror = null;
-              e.target.src = "http://localhost:5000/images/default-car.jfif";
-            }}
+            onError={fallbackImage()}
           />
         </div>
         <div className="car-details">
@@ -101,7 +93,7 @@ const CarCardsSection = () => {
                 {Number(car.rating).toFixed(1)}
                 <FaStar className="ms-1" />
               </span>
-              <span className="trips">({car.review_count || 0} trips)</span>
+              <span className="trips">({car.total_trips || 0} trips)</span>
             </div>
           ) : (
             <div className="rating-section">

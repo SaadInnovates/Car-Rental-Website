@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { requestPasswordResetEmail } from "../services/authService";
+import { authApi } from "../api";
 import "../styles/AuthForm.css";
 
 const ForgotPassword = () => {
@@ -13,8 +13,11 @@ const ForgotPassword = () => {
     setAlert({ message: "", type: "" });
 
     try {
-      await requestPasswordResetEmail(email);
-      setAlert({ message: "Password reset email sent!", type: "success" });
+      await authApi.forgotPassword(email);
+      setAlert({
+        message: "If an account uses that email, a reset link is on its way. It works for 1 hour.",
+        type: "success",
+      });
       setEmail("");
     } catch (err) {
       setAlert({ message: err.message, type: "error" });

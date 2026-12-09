@@ -1,4 +1,5 @@
 // App.jsx
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 
 // Components
@@ -7,39 +8,37 @@ import Footer from "./components/Footer";
 import ScrollToTop from "./components/ScrollToTop";
 import Carousel from "./components/Carousel";
 import CarCardsSection from "./components/CarCardsSection";
-import About from "./components/About";
-import HowItWorks from "./components/HowItWorks";
+const About = lazy(() => import("./components/About"));
+const HowItWorks = lazy(() => import("./components/HowItWorks"));
 
 // Auth & User Pages
-import AuthForm from "./components/AuthForm";
-import VerifyEmailPage from "./components/VerifyEmailPage";
-import UserProfile from "./components/UserProfile";
-import ForgotPassword from "./components/ForgotPassword";
-import ResetPassword from "./components/ResetPassword";
+const AuthForm = lazy(() => import("./components/AuthForm"));
+const VerifyEmailPage = lazy(() => import("./components/VerifyEmailPage"));
+const UserProfile = lazy(() => import("./components/UserProfile"));
+const ForgotPassword = lazy(() => import("./components/ForgotPassword"));
+const ResetPassword = lazy(() => import("./components/ResetPassword"));
 
 // Host Pages
-import BecomeHost from "./components/BecomeHost";
-import HostDashboard from "./components/HostDashboard";
-import AddCar from "./components/AddCar";
-import EditCar from "./components/EditCar";
+const BecomeHost = lazy(() => import("./components/BecomeHost"));
+const HostDashboard = lazy(() => import("./components/HostDashboard"));
+const AddCar = lazy(() => import("./components/AddCar"));
+const EditCar = lazy(() => import("./components/EditCar"));
 
 // Car Browsing
-import Cars from "./components/Cars";
-import CarDetails from "./components/CarDetails";
-import MyBookingsPage from "./components/MyBookingsPage";
+const Cars = lazy(() => import("./components/Cars"));
+const CarDetails = lazy(() => import("./components/CarDetails"));
+const MyBookingsPage = lazy(() => import("./components/MyBookingsPage"));
 
 // Support Pages
-import SupportTicket from "./components/SupportTicket";
-import MyTickets from "./components/MyTickets";
-import AdminReplyPage from "./components/AdminReplyPage";
+const SupportTicket = lazy(() => import("./components/SupportTicket"));
+const MyTickets = lazy(() => import("./components/MyTickets"));
+const TicketThread = lazy(() => import("./components/TicketThread"));
 
 // Admin Pages
-import AdminDashboard from "./components/AdminDashboard";
+const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
 
 // Routes Protection
-import PrivateRoute from "./routes/PrivateRoute";
-import AdminRoute from "./routes/AdminRoute";
-import HostRoute from "./components/HostRoute";
+import RoleRoute from "./routes/RoleRoute";
 
 const App = () => {
   return (
@@ -51,6 +50,7 @@ const App = () => {
       <ScrollToTop />
 
       {/* Application Routes */}
+      <Suspense fallback={<div className="text-center my-5" role="status">Loading…</div>}>
       <Routes>
         {/* Home Page */}
         <Route
@@ -82,41 +82,49 @@ const App = () => {
         <Route
           path="/profile"
           element={
-            <PrivateRoute>
+            <RoleRoute>
               <UserProfile />
-            </PrivateRoute>
+            </RoleRoute>
           }
         />
         <Route
           path="/become-host"
           element={
-            <PrivateRoute>
+            <RoleRoute>
               <BecomeHost />
-            </PrivateRoute>
+            </RoleRoute>
           }
         />
         <Route
           path="/my-bookings"
           element={
-            <PrivateRoute>
+            <RoleRoute>
               <MyBookingsPage />
-            </PrivateRoute>
+            </RoleRoute>
           }
         />
         <Route
           path="/support"
           element={
-            <PrivateRoute>
+            <RoleRoute>
               <MyTickets />
-            </PrivateRoute>
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/support/:ticketId"
+          element={
+            <RoleRoute>
+              <TicketThread />
+            </RoleRoute>
           }
         />
         <Route
           path="/support/new"
           element={
-            <PrivateRoute>
+            <RoleRoute>
               <SupportTicket />
-            </PrivateRoute>
+            </RoleRoute>
           }
         />
 
@@ -124,27 +132,27 @@ const App = () => {
         <Route
           path="/host/dashboard"
           element={
-            <HostRoute>
+            <RoleRoute role="host">
               <HostDashboard />
-            </HostRoute>
+            </RoleRoute>
           }
         />
 
         <Route
           path="/host/add-car"
           element={
-            <HostRoute>
+            <RoleRoute role="host">
               <AddCar />
-            </HostRoute>
+            </RoleRoute>
           }
         />
 
         <Route
           path="/host/edit-car/:id"
           element={
-            <HostRoute>
+            <RoleRoute role="host">
               <EditCar />
-            </HostRoute>
+            </RoleRoute>
           }
         />
 
@@ -152,33 +160,33 @@ const App = () => {
         <Route
           path="/admin/dashboard"
           element={
-            <AdminRoute>
+            <RoleRoute role="admin">
               <AdminDashboard />
-            </AdminRoute>
+            </RoleRoute>
           }
         />
         <Route
           path="/admin/add-car"
           element={
-            <AdminRoute>
+            <RoleRoute role="admin">
               <AddCar />
-            </AdminRoute>
+            </RoleRoute>
           }
         />
         <Route
           path="/admin/edit-car/:id"
           element={
-            <AdminRoute>
+            <RoleRoute role="admin">
               <EditCar />
-            </AdminRoute>
+            </RoleRoute>
           }
         />
         <Route
-          path="/admin/reply/:ticketId"
+          path="/admin/tickets/:ticketId"
           element={
-            <AdminRoute>
-              <AdminReplyPage />
-            </AdminRoute>
+            <RoleRoute role="admin">
+              <TicketThread />
+            </RoleRoute>
           }
         />
 
@@ -188,6 +196,7 @@ const App = () => {
           element={<h2 className="text-center mt-5">Page Not Found</h2>}
         />
       </Routes>
+      </Suspense>
 
       {/* Footer */}
       <Footer />

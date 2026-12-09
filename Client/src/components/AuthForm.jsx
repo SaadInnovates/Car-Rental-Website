@@ -2,7 +2,7 @@ import { useState, useEffect, useContext } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import "../styles/AuthForm.css";
-import { signupUser, loginUser } from "../services/authService";
+import { authApi } from "../api";
 import { AuthContext } from "../context/AuthContext";
 
 const AuthForm = () => {
@@ -37,23 +37,14 @@ const AuthForm = () => {
 
     try {
       if (isLogin) {
-        const res = await loginUser({
+        const { user, token } = await authApi.login({
           email: formData.email,
           password: formData.password,
         });
-
-        if (!res.data.user.is_verified) {
-          setAlert({
-            message: "Please verify your email before logging in.",
-            type: "error",
-          });
-        } else {
-          login(res.data.user, res.data.token);
-          setAlert({ message: "Login successful!", type: "success" });
-          setTimeout(() => navigate("/"), 1200);
-        }
+        login(user, token);
+        navigate(location.state?.from || "/", { replace: true });
       } else {
-        await signupUser(formData);
+        await authApi.register(formData);
         setAlert({
           message:
             "Signup successful! Check your email to verify your account.",
@@ -65,11 +56,7 @@ const AuthForm = () => {
         }, 3000);
       }
     } catch (err) {
-      setAlert({
-        message:
-          err.response?.data?.message || "Server error. Please try again.",
-        type: "error",
-      });
+      setAlert({ message: err.message, type: "error", code: err.code });
     } finally {
       setLoading(false);
     }
@@ -82,7 +69,15 @@ const AuthForm = () => {
 
         {/* Alert Box */}
         {alert.message && (
-          <div className={`alert-box ${alert.type}`}>{alert.message}</div>
+          <div className={`alert-box ${alert.type}`}>
+            {alert.message}
+            {alert.code === "EMAIL_NOT_VERIFIED" && (
+              <>
+                {" "}
+                <Link to="/verify-email">Resend the verification email</Link>
+              </>
+            )}
+          </div>
         )}
 
         {/* Name Input */}
@@ -116,7 +111,8 @@ const AuthForm = () => {
             value={formData.password}
             onChange={handleChange}
             required
-            minLength={6}
+            minLength={8}
+            autoComplete={isLogin ? "current-password" : "new-password"}
           />
           <span
             className="password-toggle"
