@@ -2,8 +2,8 @@
 
 Renters find and book cars listed by local hosts; hosts manage listings, availability and booking requests; admins moderate users, listings, bookings and support.
 
-- **Client**: React 19 + Vite SPA → deployed on **Vercel**
-- **API**: Node 22 + Express 5 + Drizzle ORM → deployed on **Render**
+- **Client**: React 19 + Vite SPA, and
+- **API**: Node 22 + Express 5 + Drizzle ORM, both deployed as one **Vercel** project (the API runs as a Vercel Function at `/api`)
 - **Database**: PostgreSQL on **Supabase**
 - **Images**: **Cloudinary**
 - **Optional**: Redis (cache + shared rate limits), Stripe Checkout (card payments), Sentry (error tracking)
@@ -61,9 +61,8 @@ Commit the generated SQL. Never edit a migration that has already been deployed.
 Do these in order; each step needs a value from the previous one.
 
 ### 1. Supabase (database)
-1. Create a project. Pick the region closest to your users, and use the same region for Render.
-   Use the **Session pooler** (port 5432) below, not the transaction pooler: the maintenance job relies on session-level locks.
-2. **Connect → Session pooler**: copy the URI. This is `DATABASE_URL`. (Render has no IPv6, and Supabase's direct connection is IPv6-only, so use the pooler.)
+1. Create a project in the region closest to your users.
+2. **Connect → Session pooler**: copy the URI. This is `DATABASE_URL`. (Supabase's direct connection is IPv6-only, so use the pooler. The transaction pooler on port 6543 also works.)
 3. Optional, for full TLS verification: **Settings → Database → SSL** → download the CA certificate; its text is `DB_SSL_CA`.
 4. Apply the schema from your machine: `DATABASE_URL='<pooler uri>' npm run db:migrate` in `Server/`.
 5. Create the first admin the same way: `DATABASE_URL='<pooler uri>' ADMIN_PASSWORD='…' npm run db:seed:admin -- you@domain.com "Your Name"`.
@@ -73,29 +72,29 @@ Do these in order; each step needs a value from the previous one.
 2. **Settings → API Keys**: copy the **API environment variable** (`cloudinary://<api key>:<api secret>@<cloud name>`) with the real secret in place of the stars. That is `CLOUDINARY_URL`. Uploads go under the `autoinnovates/` folder.
 
 ### 3. Redis (optional now, required before a second API instance)
-Create a free **Upstash** Redis database (or a Render Key Value instance in the same region) and copy its URL (`rediss://…` for Upstash). That is `REDIS_URL`. Without it, cache and rate limits live in one instance's memory, which is fine until you scale out.
+Create a free **Upstash** Redis database and copy its URL (`rediss://…` for Upstash). That is `REDIS_URL`. Without it, cache and rate limits live in one instance's memory, which is fine until you scale out.
 
 ### 4. Stripe (optional: card payments)
 1. In the Stripe dashboard (test mode first), copy the **secret key**: `STRIPE_SECRET_KEY`.
-2. **Developers → Webhooks → Add endpoint**: `https://<your-render-service>.onrender.com/api/v1/payments/stripe/webhook`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`. Copy its signing secret: `STRIPE_WEBHOOK_SECRET`.
+2. **Developers → Webhooks → Add endpoint**: `https://<your-vercel-domain>/api/v1/payments/stripe/webhook`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`. Copy its signing secret: `STRIPE_WEBHOOK_SECRET`.
 3. Without these two, the site offers cash on pickup only.
 
-### 5. Render (API)
-1. **New → Blueprint** → select this repo. It reads [`render.yaml`](render.yaml).
-2. Fill in the secret values it asks for: `DATABASE_URL`, `CLIENT_URL` (your Vercel URL, you can update it after step 6), SMTP settings, `SUPPORT_INBOX`, `CLOUDINARY_URL`, and optionally `REDIS_URL`, the Stripe keys and `SENTRY_DSN`. `JWT_SECRET` is generated for you.
-3. Deploy. Migrations run before each release (`preDeployCommand`, paid plans; on the free plan run `npm run db:migrate` yourself first); `GET /api/v1/health` must return `{"status":"ok"}`.
+### 5. Vercel (site and API)
+1. **Add New → Project** → import the repo. Keep **Root Directory** as the repository root: [`vercel.json`](vercel.json) builds `Client/` into the static site and serves the API from [`api/index.mjs`](api/index.mjs) on the same domain, so the session is a first-party httpOnly cookie and there is no CORS.
+2. **Environment Variables** (Production), all from `Server/.env.example`:
+   `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET` (`openssl rand -hex 32`), `CLIENT_URL` (the site's URL, e.g. `https://autoinnovates.vercel.app`), `MAIL_DRIVER=smtp` with the SMTP settings, `MAIL_FROM`, `SUPPORT_INBOX`, `STORAGE_DRIVER=cloudinary`, `CLOUDINARY_URL`,
+   `CRON_SECRET` (any random string of 16+ characters), `UPLOAD_MAX_MB=4` (Vercel accepts request bodies up to 4.5 MB), `DB_POOL_MAX=3`, `NODEJS_HELPERS=0`; optionally `REDIS_URL`, the Stripe keys and `SENTRY_DSN`.
+3. Deploy. `GET /api/v1/health` must return `{"status":"ok"}`. Apply migrations from your machine (step 1) before deploying a release that adds one.
+4. Housekeeping (expiring unanswered booking requests, purging used email tokens) runs once a day through the Vercel Cron Job in `vercel.json`, which calls `GET /api/v1/internal/maintenance` with `CRON_SECRET`. Hobby plans allow daily crons only.
 
-SMTP: any provider works (Resend, Postmark, Brevo, Gmail with an app password, …). Use a sender domain with SPF/DKIM set up or mail will land in spam.
+SMTP: Vercel allows outbound SMTP on ports 465 and 587 (Gmail with an app password works). For your own sender domain, set up SPF/DKIM or mail will land in spam.
 
-### 6. Vercel (client)
-1. In [`Client/vercel.json`](Client/vercel.json), set the `/api/:path*` rewrite's destination to your Render URL (it defaults to `https://autoinnovates-api.onrender.com`). Browsers call the API through this rewrite, on the site's own origin, which is what lets the session be a secure httpOnly cookie.
-2. **Add New → Project** → import the repo, **Root Directory: `Client`**. Framework preset: Vite. No environment variables are needed (`VITE_SENTRY_DSN` is optional).
-3. Deploy, then put the Vercel URL into Render's `CLIENT_URL`. Add any preview or custom domains to `CORS_ORIGINS`: writes from any other site are refused.
+**Other hosts.** [`render.yaml`](render.yaml) still describes the API as a long-running Render service (`Server/src/server.js`, with the maintenance timer in-process). Render's free plan blocks outbound SMTP, so it needs a paid instance or an HTTP email API.
 
 ### Scaling notes
-- The API is stateless: add Render instances freely once `REDIS_URL` is set (shared cache and rate limits). Keep `instances × DB_POOL_MAX` below the Supabase pooler's connection limit.
+- The API is stateless: Vercel runs as many function instances as traffic needs. Set `REDIS_URL` so cache and rate limits are shared between them, and keep `DB_POOL_MAX` small so `instances × DB_POOL_MAX` stays below the Supabase pooler's connection limit.
 - Public car pages are cached in Redis and sent with CDN-friendly `Cache-Control` headers; see the Caching section of `docs/ARCHITECTURE.md`.
-- Background housekeeping runs inside the API on one instance at a time (Postgres advisory lock); no cron service needed.
+- Background housekeeping runs once at a time (Postgres advisory lock): daily via Vercel Cron, or on a timer inside a long-running server.
 - Images are served by Cloudinary's CDN and never pass through the API.
 
 ## License

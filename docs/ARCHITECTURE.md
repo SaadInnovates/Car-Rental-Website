@@ -6,23 +6,24 @@ Car rental marketplace: renters book cars listed by hosts; admins moderate.
 
 | Piece | Runs on | Notes |
 |---|---|---|
-| Client (React + Vite SPA) | **Vercel** | Static build. `vercel.json` forwards `/api/*` to Render (so the API is same-origin and the session cookie is first-party) and every other route to `index.html`. |
-| Server (Express API) | **Render** web service | Stateless: no local files, sessions are signed cookies, shared state lives in Postgres/Redis, so it scales horizontally. Health check `GET /api/v1/health`. |
-| Cache + rate limits | **Redis** (optional) | Upstash or Render Key Value via `REDIS_URL`. Without it, both live in process memory (one instance). |
+| Client (React + Vite SPA) | **Vercel** | Static build from `Client/`. The root `vercel.json` sends `/api/*` to the API function and every other route to `index.html`. |
+| Server (Express API) | **Vercel Function** (same project) | `api/index.mjs` exports the Express app; the API is same-origin, so the session cookie is first-party and there is no CORS. Stateless: no local files, sessions are signed cookies, shared state lives in Postgres/Redis, so instances scale with traffic. Background mail is kept alive with `waitUntil`. Health check `GET /api/v1/health`. `Server/src/server.js` (listen + in-process timer) is for local development and long-running hosts such as Render (`render.yaml`). |
+| Cache + rate limits | **Redis** (optional) | Upstash via `REDIS_URL`. Without it, both live in each function instance's memory, so limits are per instance. |
 | Card payments | **Stripe Checkout** (optional) | Hosted payment page; state changes arrive by signed webhook. Without keys, cash on pickup only. |
 | Error tracking | **Sentry** (optional) | Server and browser, enabled by `SENTRY_DSN` / `VITE_SENTRY_DSN`. |
-| Database (Postgres) | **Supabase** | Server connects through the Supavisor **pooler** (Render has no IPv6, Supabase direct connections are IPv6-only). SSL on. |
+| Database (Postgres) | **Supabase** | Server connects through the Supavisor **pooler** (Supabase direct connections are IPv6-only). SSL on. |
 | Images | **Cloudinary** | Uploaded by the server (already resized to WebP), served from Cloudinary's CDN at `res.cloudinary.com`. The DB stores the object key; `lib/storage` turns it into a URL. Chosen over Cloudflare R2 because its free plan needs no card. |
-| Email | SMTP (nodemailer) | Any SMTP provider; credentials from env. |
+| Email | SMTP (nodemailer) | Any SMTP provider (Gmail with an app password today); credentials from env. Vercel allows outbound SMTP on 465/587. |
 
 ```
 Browser ──► Vercel ── /* ─────► SPA (static)
-   │           └──── /api/* ──► Render (Express /api/v1) ──► Supabase Postgres
+   │           └──── /api/* ──► Vercel Function (Express /api/v1) ──► Supabase Postgres
    │                                    ├──────────────────► Redis (cache, rate limits)
    │                                    ├──────────────────► Cloudinary (upload/destroy)
    │                                    └──────────────────► Stripe API (checkout, refunds)
    ├──────── <img src> ────────────────────────────────────► Cloudinary CDN
-   └──────── card payment ─► Stripe Checkout ── webhook ──► Render /api/v1/payments/stripe/webhook
+   └──────── card payment ─► Stripe Checkout ── webhook ──► Vercel /api/v1/payments/stripe/webhook
+Vercel Cron (daily) ──► GET /api/v1/internal/maintenance (Bearer CRON_SECRET)
 ```
 
 ## Server layout (feature modules)
@@ -132,14 +133,14 @@ HTTP: every API response is `Cache-Control: no-store` unless it opts in. Public 
 
 ## Background jobs
 
-`src/jobs/maintenance.js` runs inside the API every `JOBS_INTERVAL_MINUTES` (15). A Postgres advisory lock lets exactly one instance run it, so no separate cron service is needed. It expires pending requests whose start date passed (emailing the renter) and purges used/expired email tokens.
+`src/jobs/maintenance.js` runs once a day on Vercel, through a Cron Job that calls `GET /api/v1/internal/maintenance` with `Authorization: Bearer <CRON_SECRET>` (the route is off without the secret); on a long-running server it runs in-process every `JOBS_INTERVAL_MINUTES` (15). A transaction-scoped Postgres advisory lock lets exactly one run happen at a time. It expires pending requests whose start date passed (emailing the renter) and purges used/expired email tokens.
 
 ## Scalability notes
 
-- Stateless API → add Render instances freely; set `REDIS_URL` first so cache and rate limits are shared.
+- Stateless API → Vercel adds function instances with traffic; set `REDIS_URL` so cache and rate limits are shared between them.
 - Pagination everywhere; list queries select only the columns they return; car list uses one query with aggregates (no N+1).
-- Images never pass through Vercel's functions and are served from Cloudinary's CDN, not the API. Photos are shrunk in the browser before upload and re-encoded on the server.
-- Pool size from env (`DB_POOL_MAX`), sized to the Supabase pooler limit ÷ instances. Advisory locks need the **session** pooler (port 5432), not the transaction pooler.
+- Images are served from Cloudinary's CDN, never by the API. Uploads go through the API function (Vercel accepts request bodies up to 4.5 MB, so `UPLOAD_MAX_MB=4`); photos are shrunk in the browser before upload and re-encoded on the server.
+- Pool size from env (`DB_POOL_MAX`), sized to the Supabase pooler limit ÷ instances. The maintenance lock is transaction-scoped, so either Supabase pooler (session 5432 or transaction 6543) works.
 - Structured JSON logs (pino) with a request id on every line; unexpected 500s go to Sentry when configured.
 
 ## Client layout

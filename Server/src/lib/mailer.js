@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { waitUntil } from "@vercel/functions";
 import { env } from "../config/env.js";
 import { logger } from "./logger.js";
 
@@ -24,9 +25,13 @@ export async function sendMail({ to, subject, html, text }) {
   await transport.sendMail({ from: env.MAIL_FROM, to, subject, html, text });
 }
 
-/** Fire-and-forget for mails that must not fail the request (notifications). */
+/**
+ * Fire-and-forget for mails that must not fail the request (notifications). On Vercel the function
+ * may be frozen once the response is sent, so the send is registered with waitUntil(), which keeps
+ * it alive until the mail is out. Elsewhere waitUntil() does nothing and the promise runs as usual.
+ */
 export function sendMailInBackground(message) {
-  sendMail(message).catch((err) => logger.error({ err, to: message.to, subject: message.subject }, "mail failed"));
+  waitUntil(sendMail(message).catch((err) => logger.error({ err, to: message.to, subject: message.subject }, "mail failed")));
 }
 
 export function escapeHtml(value) {

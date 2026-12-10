@@ -1,5 +1,6 @@
-// Periodic housekeeping, run inside the API process. A Postgres advisory lock makes sure only one
-// instance runs it at a time, however many instances are up, so no separate cron service is needed.
+// Periodic housekeeping. On a long-running server (local, Render) it runs inside the API process
+// on a timer; on Vercel a daily Cron Job calls GET /api/v1/internal/maintenance instead. A Postgres
+// advisory lock makes sure only one run happens at a time, however many instances are up.
 import { pool } from "../db/client.js";
 import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
@@ -10,17 +11,27 @@ const LOCK_ID = 727_001; // any constant; identifies this job's advisory lock
 
 /** Runs every task once. Returns what it did, or { skipped: true } if another instance is running it. */
 export async function runMaintenance() {
+  // A transaction-scoped lock: it is released by COMMIT on the same connection, so it also works
+  // behind a connection pooler in transaction mode (where separate lock/unlock statements could
+  // land on different database connections).
   const client = await pool.connect();
   try {
-    const { rows } = await client.query("select pg_try_advisory_lock($1) as locked", [LOCK_ID]);
-    if (!rows[0].locked) return { skipped: true };
+    await client.query("begin");
+    const { rows } = await client.query("select pg_try_advisory_xact_lock($1) as locked", [LOCK_ID]);
+    if (!rows[0].locked) {
+      await client.query("rollback");
+      return { skipped: true };
+    }
     try {
       const expiredRequests = await bookingsService.expireStaleRequests();
       const purgedTokens = await authRepository.purgeStale();
       return { expiredRequests, purgedTokens };
     } finally {
-      await client.query("select pg_advisory_unlock($1)", [LOCK_ID]);
+      await client.query("commit");
     }
+  } catch (err) {
+    await client.query("rollback").catch(() => {});
+    throw err;
   } finally {
     client.release();
   }

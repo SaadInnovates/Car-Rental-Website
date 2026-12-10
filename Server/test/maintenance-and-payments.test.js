@@ -172,3 +172,30 @@ describe("card payments (Stripe Checkout)", () => {
     expect(gateway.refund).not.toHaveBeenCalled();
   });
 });
+
+describe("maintenance endpoint (Vercel Cron)", () => {
+  const path = "/api/v1/internal/maintenance";
+
+  it("refuses calls without the cron secret", async () => {
+    await api().get(path).expect(401);
+    await api().get(path).set("Authorization", "Bearer wrong-secret").expect(401);
+    await api().get(path).set("Authorization", "test-cron-secret-0123456789").expect(401); // no "Bearer "
+  });
+
+  it("runs the housekeeping when Vercel Cron calls it", async () => {
+    const res = await api().get(path).set("Authorization", "Bearer test-cron-secret-0123456789").expect(200);
+    expect(res.body.data).toEqual({ expiredRequests: expect.any(Number), purgedTokens: expect.any(Number) });
+  });
+
+  it("skips the run while another one holds the lock", async () => {
+    const other = await pool.connect();
+    try {
+      await other.query("select pg_advisory_lock(727001)");
+      const res = await api().get(path).set("Authorization", "Bearer test-cron-secret-0123456789").expect(200);
+      expect(res.body.data).toEqual({ skipped: true });
+    } finally {
+      await other.query("select pg_advisory_unlock(727001)");
+      other.release();
+    }
+  });
+});

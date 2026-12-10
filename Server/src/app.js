@@ -11,6 +11,7 @@ import { apiLimiter } from "./middleware/rateLimit.js";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
 import api from "./routes.js";
 import paymentsRoutes from "./modules/payments/payments.routes.js";
+import { runMaintenance } from "./jobs/maintenance.js";
 
 /**
  * Cross-site request forgery guard: a state-changing request that carries an Origin header must
@@ -78,6 +79,24 @@ export function createApp() {
       express.static(storage.localRoot, { fallthrough: false, dotfiles: "deny", index: false })
     );
   }
+
+  // Housekeeping for hosts without a long-running process (Vercel Cron calls this once a day).
+  // Off unless CRON_SECRET is set; the secret is compared in constant time.
+  app.get("/api/v1/internal/maintenance", async (req, res, next) => {
+    if (!env.CRON_SECRET) return notFoundHandler(req, res);
+    const given = Buffer.from(req.get("authorization") ?? "");
+    const want = Buffer.from(`Bearer ${env.CRON_SECRET}`);
+    if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
+      return res.status(401).json({ error: { code: "UNAUTHORIZED", message: "Missing or invalid cron secret" } });
+    }
+    try {
+      const result = await runMaintenance();
+      logger.info(result, "maintenance (cron)");
+      res.json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   app.use("/api/v1", apiLimiter, api);
 

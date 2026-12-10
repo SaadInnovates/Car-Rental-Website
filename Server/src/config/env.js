@@ -64,6 +64,8 @@ const schema = z
 
     // Background maintenance (expire stale requests, purge used tokens).
     JOBS_ENABLED: bool.default(true),
+    // Vercel Cron sends "Authorization: Bearer <CRON_SECRET>"; unset = the maintenance endpoint is off.
+    CRON_SECRET: z.string().min(16, "CRON_SECRET must be at least 16 characters").optional(),
     JOBS_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
   })
   .superRefine((e, ctx) => {

@@ -18,6 +18,7 @@ export default defineConfig({
       LOCAL_UPLOAD_DIR: ".test-uploads",
       SUPPORT_INBOX: "support@test.local",
       JOBS_ENABLED: "false", // tests call runMaintenance() directly
+      CRON_SECRET: "test-cron-secret-0123456789", // enables GET /api/v1/internal/maintenance
       // Test-mode Stripe: nothing here reaches Stripe. Tests stub the gateway's network calls and
       // sign webhook payloads locally with this secret.
       STRIPE_SECRET_KEY: "sk_test_autoinnovates_dummy",
