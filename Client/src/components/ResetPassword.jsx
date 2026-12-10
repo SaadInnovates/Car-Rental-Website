@@ -1,66 +1,96 @@
 import { useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { authApi } from "../api";
-import "../styles/AuthForm.css";
+import AuthShell from "./AuthShell";
+import Alert from "./ui/Alert";
+import Button from "./ui/Button";
+import Field from "./ui/Field";
+import { textLink } from "./ui/styles";
 
 const ResetPassword = () => {
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [alert, setAlert] = useState({ message: "", type: "" });
-  const [loading, setLoading] = useState(false);
-
   const [searchParams] = useSearchParams();
-  const token = searchParams.get("token"); // get token from URL
-  const navigate = useNavigate();
+  const token = searchParams.get("token");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const mismatch = confirm !== "" && confirm !== password;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (password !== confirm) return;
     setLoading(true);
-    setAlert({ message: "", type: "" });
-
+    setError("");
     try {
       await authApi.resetPassword(token, password);
-      setAlert({ message: "Password reset successfully!", type: "success" });
-      setTimeout(() => navigate("/login"), 2000);
+      setDone(true);
     } catch (err) {
-      setAlert({ message: err.message, type: "error" });
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
+  if (!token) {
+    return (
+      <AuthShell title="This link is incomplete" subtitle="Open the reset link from your email again, or ask for a new one.">
+        <Button to="/forgot-password" size="lg" block>
+          Get a new link
+        </Button>
+      </AuthShell>
+    );
+  }
+
+  if (done) {
+    return (
+      <AuthShell title="Password changed" subtitle="You can sign in with your new password now.">
+        <Button to="/login" size="lg" block>
+          Sign in
+        </Button>
+      </AuthShell>
+    );
+  }
+
   return (
-    <div className="auth-container">
-      <form className="auth-card" onSubmit={handleSubmit}>
-        <h2>Reset Password</h2>
-
-        {alert.message && (
-          <div className={`alert-box ${alert.type}`}>{alert.message}</div>
-        )}
-
-        <div className="password-wrapper">
-          <input
-            type={showPassword ? "text" : "password"}
-            placeholder="Enter new password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={8}
-            autoComplete="new-password"
-          />
-          <span
-            className="password-toggle"
-            onClick={() => setShowPassword(!showPassword)}
-          >
-            {showPassword ? "Hide" : "Show"}
-          </span>
-        </div>
-
-        <button type="submit" disabled={loading}>
-          {loading ? "Processing..." : "Reset Password"}
-        </button>
+    <AuthShell
+      title="Choose a new password"
+      footer={
+        <>
+          Link expired?{" "}
+          <Link to="/forgot-password" className={textLink}>
+            Get a new one
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="tw:space-y-5">
+        {error && <Alert tone="error">{error}</Alert>}
+        <Field
+          label="New password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          required
+          minLength={8}
+          maxLength={128}
+          hint="At least 8 characters."
+        />
+        <Field
+          label="Confirm new password"
+          type="password"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          autoComplete="new-password"
+          required
+          error={mismatch ? "The passwords don't match." : undefined}
+        />
+        <Button type="submit" size="lg" block loading={loading} disabled={mismatch}>
+          Save new password
+        </Button>
       </form>
-    </div>
+    </AuthShell>
   );
 };
 

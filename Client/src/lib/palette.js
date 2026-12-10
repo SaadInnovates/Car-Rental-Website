@@ -10,7 +10,7 @@ export const palette = {
   accentBright: "#2EC4B6", // Signal Teal: on dark backgrounds
   text: "#0E1116", // Midnight
   textMuted: "#5B6372",
-  success: "#1F9D6B",
-  danger: "#D64545",
+  success: "#16794F",
+  danger: "#B83232",
   inverseAlt: "#1C222B", // Graphite
 };

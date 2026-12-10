@@ -1,149 +1,173 @@
-import { useState, useEffect, useContext } from "react";
-import { useLocation, useNavigate, Link } from "react-router-dom";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
-import "../styles/AuthForm.css";
+import { useContext, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "../api";
 import { AuthContext } from "../context/AuthContext";
+import AuthShell from "./AuthShell";
+import Alert from "./ui/Alert";
+import Button from "./ui/Button";
+import Field from "./ui/Field";
+import { textLink } from "./ui/styles";
 
+/** /login and /signup. Keyed by path in the parent route, so switching resets the form. */
 const AuthForm = () => {
+  const location = useLocation();
+  const isLogin = location.pathname === "/login";
+  return <AuthFormInner key={location.pathname} isLogin={isLogin} />;
+};
+
+function AuthFormInner({ isLogin }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { login } = useContext(AuthContext);
 
-  const [isLogin, setIsLogin] = useState(true);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-  });
-  const [alert, setAlert] = useState({ message: "", type: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [error, setError] = useState(null); // { message, code, field }
+  const [sentTo, setSentTo] = useState(""); // sign-up done: the address we emailed
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
-  useEffect(() => {
-    setIsLogin(location.pathname === "/login");
-    setAlert({ message: "", type: "" });
-    setShowPassword(false);
-  }, [location.pathname]);
-
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const set = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const fieldError = (name) => (error?.field === name ? error.message : undefined);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setAlert({ message: "", type: "" });
+    setError(null);
     setLoading(true);
-
     try {
       if (isLogin) {
-        const { user } = await authApi.login({
-          email: formData.email,
-          password: formData.password,
-        });
+        const { user } = await authApi.login({ email: form.email, password: form.password });
         login(user);
         navigate(location.state?.from || "/", { replace: true });
       } else {
-        await authApi.register(formData);
-        setAlert({
-          message:
-            "Signup successful! Check your email to verify your account.",
-          type: "success",
-        });
-        setTimeout(() => {
-          setFormData({ name: "", email: "", password: "" });
-          navigate("/login");
-        }, 3000);
+        await authApi.register(form);
+        setSentTo(form.email.trim());
       }
     } catch (err) {
-      setAlert({ message: err.message, type: "error", code: err.code });
+      // Validation errors come back as details: [{ field: "body.email", message }].
+      const detail = Array.isArray(err.details) ? err.details[0] : null;
+      const field = detail?.field?.split(".").pop() ?? (err.code === "EMAIL_TAKEN" ? "email" : null);
+      setError({ message: detail?.message || err.message, code: err.code, field });
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="auth-container">
-      <form className="auth-card" onSubmit={handleSubmit}>
-        <h2>{isLogin ? "Welcome Back" : "Create Account"}</h2>
+  if (sentTo) {
+    return (
+      <AuthShell
+        title="Check your email"
+        subtitle={
+          <>
+            We sent a verification link to <strong className="tw:text-text">{sentTo}</strong>. Open it to finish creating your
+            account.
+          </>
+        }
+        footer={
+          <>
+            No email after a few minutes?{" "}
+            <Link to="/verify-email" className={textLink}>
+              Send it again
+            </Link>
+          </>
+        }
+      >
+        <Button to="/login" variant="secondary" size="lg" block>
+          Back to sign in
+        </Button>
+      </AuthShell>
+    );
+  }
 
-        {/* Alert Box */}
-        {alert.message && (
-          <div className={`alert-box ${alert.type}`}>
-            {alert.message}
-            {alert.code === "EMAIL_NOT_VERIFIED" && (
+  return (
+    <AuthShell
+      title={isLogin ? "Welcome back" : "Create your account"}
+      subtitle={isLogin ? "Sign in to book cars and manage your trips." : "Book cars from local hosts, or list your own."}
+      footer={
+        isLogin ? (
+          <>
+            New to AutoInnovates?{" "}
+            <Link to="/signup" state={location.state} className={textLink}>
+              Create an account
+            </Link>
+          </>
+        ) : (
+          <>
+            Already have an account?{" "}
+            <Link to="/login" state={location.state} className={textLink}>
+              Sign in
+            </Link>
+          </>
+        )
+      }
+    >
+      <form onSubmit={handleSubmit} className="tw:space-y-5" noValidate={false}>
+        {error && !error.field && (
+          <Alert tone="error">
+            {error.code === "EMAIL_NOT_VERIFIED" ? (
               <>
-                {" "}
-                <Link to="/verify-email">Resend the verification email</Link>
+                Verify your email to sign in. The link is in the email we sent when you signed up.{" "}
+                <Link to="/verify-email" className={textLink}>
+                  Send a new link
+                </Link>
               </>
+            ) : (
+              error.message
             )}
-          </div>
+          </Alert>
         )}
 
-        {/* Name Input */}
         {!isLogin && (
-          <input
-            type="text"
+          <Field
+            label="Full name"
             name="name"
-            placeholder="Full Name"
-            value={formData.name}
-            onChange={handleChange}
+            value={form.name}
+            onChange={set}
+            autoComplete="name"
             required
+            minLength={2}
+            maxLength={100}
+            error={fieldError("name")}
           />
         )}
-
-        {/* Email Input */}
-        <input
+        <Field
+          label="Email"
           type="email"
           name="email"
-          placeholder="Email Address"
-          value={formData.email}
-          onChange={handleChange}
+          value={form.email}
+          onChange={set}
+          autoComplete="email"
+          inputMode="email"
           required
+          error={fieldError("email")}
         />
-
-        {/* Password Input with Eye Icon */}
-        <div className="password-wrapper">
-          <input
-            type={showPassword ? "text" : "password"}
+        <div>
+          <Field
+            label="Password"
+            type="password"
             name="password"
-            placeholder="Password"
-            value={formData.password}
-            onChange={handleChange}
-            required
-            minLength={8}
+            value={form.password}
+            onChange={set}
             autoComplete={isLogin ? "current-password" : "new-password"}
+            required
+            minLength={isLogin ? undefined : 8}
+            maxLength={128}
+            hint={isLogin ? undefined : "At least 8 characters."}
+            error={fieldError("password")}
           />
-          <span
-            className="password-toggle"
-            onClick={() => setShowPassword(!showPassword)}
-          >
-            {showPassword ? <FaEyeSlash /> : <FaEye />}
-          </span>
+          {isLogin && (
+            <div className="tw:mt-2 tw:text-right">
+              <Link to="/forgot-password" className={`${textLink} tw:text-sm`}>
+                Forgot password?
+              </Link>
+            </div>
+          )}
         </div>
 
-        {/* Forgot Password Link */}
-        {isLogin && (
-          <div className="forgot-password">
-            <Link to="/forgot-password">Forgot password?</Link>
-          </div>
-        )}
-
-        {/* Submit Button */}
-        <button type="submit" disabled={loading}>
-          {loading ? "Processing..." : isLogin ? "Login" : "Sign Up"}
-        </button>
-
-        {/* Toggle Login/Signup */}
-        <p className="toggle-text">
-          {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
-          <span onClick={() => navigate(isLogin ? "/signup" : "/login")}>
-            {isLogin ? " Sign Up" : " Login"}
-          </span>
-        </p>
+        <Button type="submit" size="lg" block loading={loading}>
+          {isLogin ? "Sign in" : "Create account"}
+        </Button>
       </form>
-    </div>
+    </AuthShell>
   );
-};
+}
 
 export default AuthForm;

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { bookingsApi, configApi, meApi } from "../api";
 import { fallbackImage, imageOr } from "../config";
-import "../styles/MyBookingsPage.css";
+import Alert from "./ui/Alert";
+import Button from "./ui/Button";
+import Chip from "./ui/Chip";
+import { textLink } from "./ui/styles";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -14,10 +17,59 @@ const FILTERS = [
   { key: "expired", label: "Expired" },
 ];
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const STATUS = {
+  pending: { label: "Waiting for host", tone: "tw:bg-warning-soft tw:text-warning" },
+  approved: { label: "Confirmed", tone: "tw:bg-success-soft tw:text-success" },
+  completed: { label: "Completed", tone: "tw:bg-surface-alt tw:text-text" },
+  cancelled: { label: "Cancelled", tone: "tw:bg-surface-alt tw:text-text-muted" },
+  rejected: { label: "Declined", tone: "tw:bg-surface-alt tw:text-text-muted" },
+  expired: { label: "Expired", tone: "tw:bg-surface-alt tw:text-text-muted" },
+};
 
-const today = () => new Date().toISOString().slice(0, 10);
-const fmt = (d) => new Date(`${d}T00:00:00`).toLocaleDateString();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const today = () => new Date().toLocaleDateString("en-CA");
+const day = (d) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const money = (n) => `$${Number(n).toFixed(2)}`;
+
+/** One sentence telling the renter where this booking stands and what happens next. */
+function nextStep(b, { cardPayments }) {
+  const host = b.host_name?.split(" ")[0] || "The host";
+  switch (b.status) {
+    case "pending":
+      return `${host} hasn't answered yet. You'll get an email when they do.`;
+    case "approved":
+      if (b.payment_status === "paid") return `Paid${b.payment_method === "card" ? " by card" : ""}. You're all set.`;
+      if (b.payment_method === "card" && b.payment_status === "failed") return "Your card payment didn't go through. Try again or pay at pickup.";
+      if (b.payment_method === "card" && b.payment_status === "pending") return "Your card payment wasn't finished. Try again or pay at pickup.";
+      if (b.payment_method === "cash_on_pickup") return `You'll pay ${money(b.total_price)} in cash when you pick up the car.`;
+      return cardPayments ? "Confirmed! Pay by card now, or choose to pay in cash at pickup." : "Confirmed! Choose cash at pickup to finish.";
+    case "completed":
+      return "Trip finished. Thanks for renting.";
+    case "cancelled":
+      return b.payment_status === "refunded" ? "Cancelled and refunded." : "This booking was cancelled.";
+    case "rejected":
+      return `${host} couldn't take this request. Try other dates or another car.`;
+    case "expired":
+      return "The host didn't respond before your trip date.";
+    default:
+      return "";
+  }
+}
+
+function RowSkeleton() {
+  const block = "tw:animate-pulse tw:rounded tw:bg-surface-alt";
+  return (
+    <li className="tw:flex tw:flex-col tw:gap-5 tw:rounded-lg tw:border tw:border-border tw:bg-surface tw:p-4 tw:sm:flex-row" aria-hidden="true">
+      <div className={`${block} tw:aspect-[4/3] tw:rounded-md tw:sm:w-52`} />
+      <div className="tw:flex-1 tw:space-y-3 tw:py-1">
+        <div className={`${block} tw:h-5 tw:w-24 tw:rounded-pill`} />
+        <div className={`${block} tw:h-5 tw:w-1/2`} />
+        <div className={`${block} tw:h-4 tw:w-2/3`} />
+      </div>
+    </li>
+  );
+}
 
 const MyBookingsPage = () => {
   const location = useLocation();
@@ -32,9 +84,10 @@ const MyBookingsPage = () => {
   const [params, setParams] = useSearchParams();
 
   useEffect(() => {
+    document.title = "Your trips · AutoInnovates";
     configApi
       .get()
-      .then((c) => setCardPayments(c.card_payments))
+      .then((c) => setCardPayments(Boolean(c.card_payments)))
       .catch(() => {});
   }, []);
 
@@ -67,7 +120,7 @@ const MyBookingsPage = () => {
       return;
     }
     (async () => {
-      setNotice({ type: "success", text: "Confirming your payment…" });
+      setNotice({ type: "info", text: "Confirming your payment…" });
       for (let i = 0; i < 5; i++) {
         const b = await bookingsApi.get(bookingId).catch(() => null);
         if (b?.payment_status === "paid") {
@@ -77,7 +130,7 @@ const MyBookingsPage = () => {
         }
         await sleep(2000);
       }
-      setNotice({ type: "success", text: "Payment submitted. It can take a minute to show as paid here." });
+      setNotice({ type: "info", text: "Payment submitted. It can take a minute to show as paid here." });
       await load();
     })();
   }, [params, setParams, load]);
@@ -113,47 +166,44 @@ const MyBookingsPage = () => {
     run(b.id, () => bookingsApi.cancel(b.id), "Booking cancelled.");
   };
 
+  const emptyText = filter === "all" ? "You haven't booked a car yet." : `No ${FILTERS.find((f) => f.key === filter).label.toLowerCase()} trips.`;
+
   return (
-    <div className="my-bookings-page fade-in">
-      <header className="page-header">
-        <h1>Your trips</h1>
-        <div className="filters">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              className={`filter-pill ${filter === f.key ? "active" : ""}`}
-              onClick={() => {
-                setFilter(f.key);
-                setPage(1);
-              }}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div className="tw:mx-auto tw:max-w-4xl tw:px-5 tw:pt-8 tw:pb-20 tw:md:px-8 tw:md:pt-10">
+      <h1 className="tw:m-0 tw:text-[1.75rem] tw:font-extrabold tw:tracking-tight tw:md:text-[2rem]">Your trips</h1>
+
+      <div className="tw:-mx-5 tw:mt-5 tw:flex tw:gap-2 tw:overflow-x-auto tw:px-5 tw:py-1 tw:[scrollbar-width:none] tw:md:mx-0 tw:md:px-0" role="group" aria-label="Filter trips">
+        {FILTERS.map((f) => (
+          <Chip
+            key={f.key}
+            active={filter === f.key}
+            onClick={() => {
+              setFilter(f.key);
+              setPage(1);
+            }}
+          >
+            {f.label}
+          </Chip>
+        ))}
+      </div>
 
       {notice && (
-        <div className={`alert ${notice.type === "error" ? "alert-danger" : "alert-success"}`} role="status">
+        <Alert tone={notice.type} className="tw:mt-6">
           {notice.text}
-        </div>
+        </Alert>
       )}
 
-      {loading ? (
-        <div className="loading-container">
-          <div className="spinner" />
-          <p>Loading your trips…</p>
-        </div>
-      ) : bookings.length === 0 ? (
-        <div className="empty-state">
-          <h3>No trips here yet</h3>
-          <Link to="/cars" className="primary-btn">
-            Browse cars
-          </Link>
-        </div>
-      ) : (
-        <div className="bookings-grid">
-          {bookings.map((b) => {
+      <ul className="tw:m-0 tw:mt-6 tw:list-none tw:space-y-4 tw:p-0" aria-busy={loading}>
+        {loading ? (
+          Array.from({ length: 3 }, (_, i) => <RowSkeleton key={i} />)
+        ) : bookings.length === 0 ? (
+          <li className="tw:rounded-lg tw:border tw:border-dashed tw:border-border-strong tw:px-6 tw:py-14 tw:text-center">
+            <i className="bi bi-calendar2-week tw:text-4xl tw:text-text-subtle" aria-hidden="true" />
+            <p className="tw:mt-3 tw:mb-5 tw:text-lg tw:font-semibold">{emptyText}</p>
+            <Button to="/cars">Find a car</Button>
+          </li>
+        ) : (
+          bookings.map((b) => {
             const busy = busyId === b.id;
             const canCancel = ["pending", "approved"].includes(b.status) && b.start_date > today();
             const unpaid = b.status === "approved" && b.payment_status !== "paid";
@@ -161,92 +211,101 @@ const MyBookingsPage = () => {
             const canPayCard = unpaid && cardPayments;
             const canPayCash = unpaid && !cashChosen;
             const hasInvoice = ["approved", "completed"].includes(b.status);
+            const status = STATUS[b.status] ?? { label: b.status, tone: "tw:bg-surface-alt tw:text-text" };
+            const faded = ["cancelled", "rejected", "expired"].includes(b.status);
+
             return (
-              <div key={b.id} className="booking-card slide-up">
-                <div className="image-wrapper">
+              <li key={b.id} className="tw:flex tw:flex-col tw:gap-5 tw:rounded-lg tw:border tw:border-border tw:bg-surface tw:p-4 tw:shadow-sm tw:sm:flex-row">
+                <Link to={`/cars/${b.car_id}`} className="tw:block tw:shrink-0 tw:sm:w-52" tabIndex={-1} aria-hidden="true">
                   <img
                     src={imageOr(b.image_url)}
                     onError={fallbackImage()}
-                    alt={`${b.brand} ${b.model}`}
-                    className="car-image"
+                    alt=""
+                    className={`tw:aspect-[4/3] tw:w-full tw:rounded-md tw:bg-surface-alt tw:object-cover ${faded ? "tw:opacity-60 tw:grayscale" : ""}`}
                   />
-                </div>
+                </Link>
 
-                <div className="card-body">
-                  <span className={`status-pill ${b.status}`}>{b.status}</span>
-                  <h3>
-                    {b.brand} {b.model}
-                  </h3>
-                  <p className="host">
-                    {b.city} · hosted by {b.host_name}
+                <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col">
+                  <div className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-x-4 tw:gap-y-2">
+                    <div className="tw:min-w-0">
+                      <span className={`tw:inline-block tw:rounded-pill tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-bold ${status.tone}`}>
+                        {status.label}
+                      </span>
+                      <h2 className="tw:mt-2 tw:mb-0 tw:text-lg tw:font-bold">
+                        <Link to={`/cars/${b.car_id}`} className="tw:text-text tw:no-underline tw:hover:underline">
+                          {b.brand} {b.model}
+                        </Link>
+                      </h2>
+                      <p className="tw:m-0 tw:text-sm tw:text-text-muted">
+                        {b.city} · Hosted by {b.host_name}
+                      </p>
+                    </div>
+                    <p className="tw:m-0 tw:text-right">
+                      <span className="tw:block tw:text-lg tw:font-bold">{money(b.total_price)}</span>
+                      <span className="tw:text-sm tw:text-text-muted">
+                        {b.days} day{b.days === 1 ? "" : "s"}
+                      </span>
+                    </p>
+                  </div>
+
+                  <p className="tw:mt-3 tw:mb-0 tw:flex tw:items-center tw:gap-2 tw:font-medium">
+                    <i className="bi bi-calendar3 tw:text-text-muted" aria-hidden="true" />
+                    {day(b.start_date)} – {day(b.end_date)}
                   </p>
-                  <div className="dates">
-                    {fmt(b.start_date)} → {fmt(b.end_date)} ({b.days} day{b.days === 1 ? "" : "s"})
-                  </div>
-                  <div className="price">${Number(b.total_price).toFixed(2)}</div>
-                  {b.payment_status && (
-                    <small className="text-muted">
-                      Payment:{" "}
-                      {b.payment_method === "card" && b.payment_status === "pending"
-                        ? "card payment not finished"
-                        : b.payment_method === "card" && b.payment_status === "failed"
-                          ? "card payment didn't go through"
-                          : `${b.payment_method?.replaceAll("_", " ")} · ${b.payment_status}`}
-                    </small>
-                  )}
-                  {b.status === "expired" && (
-                    <small className="text-muted">The host didn't respond before your trip date.</small>
-                  )}
+                  <p className="tw:mt-1 tw:mb-0 tw:text-sm tw:text-text-muted">{nextStep(b, { cardPayments })}</p>
 
-                  <div className="actions">
-                    {canPayCard && (
-                      <button className="primary-btn" disabled={busy} onClick={() => payByCard(b)}>
-                        {busy ? "Opening checkout…" : "Pay by card"}
-                      </button>
-                    )}
-                    {canPayCash && (
-                      <button
-                        className="secondary-btn"
-                        disabled={busy}
-                        onClick={() =>
-                          run(b.id, () => bookingsApi.pay(b.id, "cash_on_pickup"), "Noted: you'll pay in cash at pickup.")
-                        }
-                      >
-                        Pay at pickup
-                      </button>
-                    )}
-                    {hasInvoice && (
-                      <button className="secondary-btn" disabled={busy} onClick={() => run(b.id, () => bookingsApi.downloadInvoice(b.id))}>
-                        Invoice (PDF)
-                      </button>
-                    )}
-                    {canCancel && (
-                      <button className="secondary-btn" disabled={busy} onClick={() => cancel(b)}>
-                        Cancel
-                      </button>
-                    )}
-                    <Link to={`/cars/${b.car_id}`} className="link-btn">
-                      View car
-                    </Link>
-                  </div>
+                  {(canPayCard || canPayCash || hasInvoice || canCancel) && (
+                    <div className="tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:sm:mt-auto tw:sm:pt-4">
+                      {canPayCard && (
+                        <Button size="sm" loading={busy} onClick={() => payByCard(b)}>
+                          Pay by card
+                        </Button>
+                      )}
+                      {canPayCash && (
+                        <Button
+                          size="sm"
+                          variant={canPayCard ? "secondary" : "primary"}
+                          disabled={busy}
+                          onClick={() => run(b.id, () => bookingsApi.pay(b.id, "cash_on_pickup"), "Noted: you'll pay in cash at pickup.")}
+                        >
+                          Pay at pickup
+                        </Button>
+                      )}
+                      {hasInvoice && (
+                        <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(b.id, () => bookingsApi.downloadInvoice(b.id))}>
+                          <i className="bi bi-download" aria-hidden="true" /> Invoice
+                        </Button>
+                      )}
+                      {canCancel && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => cancel(b)}
+                          className={`${textLink} tw:ml-auto tw:border-0 tw:bg-transparent tw:p-0 tw:text-sm tw:disabled:opacity-50`}
+                        >
+                          Cancel booking
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
+              </li>
             );
-          })}
-        </div>
-      )}
+          })
+        )}
+      </ul>
 
       {meta && meta.totalPages > 1 && (
-        <nav className="d-flex justify-content-center gap-2 my-4" aria-label="Pages">
-          <button className="filter-pill" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            ← Previous
-          </button>
-          <span className="align-self-center">
+        <nav className="tw:mt-10 tw:flex tw:items-center tw:justify-center tw:gap-4" aria-label="Pages">
+          <Button variant="secondary" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
+            <i className="bi bi-chevron-left" aria-hidden="true" /> Previous
+          </Button>
+          <span className="tw:text-sm tw:text-text-muted">
             Page {meta.page} of {meta.totalPages}
           </span>
-          <button className="filter-pill" disabled={page >= meta.totalPages} onClick={() => setPage((p) => p + 1)}>
-            Next →
-          </button>
+          <Button variant="secondary" size="sm" disabled={page >= meta.totalPages || loading} onClick={() => setPage((p) => p + 1)}>
+            Next <i className="bi bi-chevron-right" aria-hidden="true" />
+          </Button>
         </nav>
       )}
     </div>

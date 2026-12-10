@@ -1,82 +1,129 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "../api";
 import { AuthContext } from "../context/AuthContext";
-import "../styles/VerifyEmailPage.css";
+import AuthShell from "./AuthShell";
+import Alert from "./ui/Alert";
+import Button from "./ui/Button";
+import Field from "./ui/Field";
+import { textLink } from "./ui/styles";
 
+/**
+ * /verify-email?token=… verifies the link from the sign-up email (and signs the user in).
+ * Without a token, or when the link failed, it offers to send a new one.
+ */
 const VerifyEmailPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const hasToken = new URLSearchParams(location.search).has("token");
-  const [status, setStatus] = useState(
-    hasToken ? "Verifying your email..." : "Enter your email and we'll send you a new verification link."
-  );
-  const [showResend, setShowResend] = useState(!hasToken);
-  const [emailInput, setEmailInput] = useState("");
   const { login } = useContext(AuthContext);
+  const token = new URLSearchParams(location.search).get("token");
+
+  // verifying → verified | failed ; no token → resend
+  const [state, setState] = useState(token ? "verifying" : "resend");
+  const [failure, setFailure] = useState("");
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const started = useRef(false); // tokens are single-use: don't verify twice in StrictMode
 
   useEffect(() => {
-    const token = new URLSearchParams(location.search).get("token");
-
     if (!token || started.current) return;
     started.current = true;
-
     authApi
       .verifyEmail(token)
       .then(({ user }) => {
         login(user); // the link proves the email, so the server signed them straight in
-        setStatus("Email verified! Taking you to the site...");
-        setTimeout(() => navigate("/"), 1500);
+        setState("verified");
+        setTimeout(() => navigate("/", { replace: true }), 1500);
       })
       .catch((err) => {
-        setStatus(err.message);
-        setShowResend(true);
+        setFailure(err.message);
+        setState("resend");
       });
-  }, [location.search, navigate, login]);
+  }, [token, navigate, login]);
 
-  const handleResend = async () => {
-    if (!emailInput) {
-      setStatus("Please enter your email to resend verification.");
-      return;
-    }
-
+  const resend = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
     try {
-      await authApi.resendVerification(emailInput);
-      setStatus("If that account still needs verifying, a new link is on its way. Check your inbox.");
-      setShowResend(false);
-      setTimeout(() => navigate("/login"), 3000);
+      await authApi.resendVerification(email);
+      setSentTo(email.trim());
     } catch (err) {
-      setStatus(
-        err?.message || "Failed to resend verification email. Try again later."
-      );
+      setError(err.message || "Couldn't send the email. Try again in a minute.");
+    } finally {
+      setLoading(false);
     }
   };
 
+  if (state === "verifying") {
+    return (
+      <AuthShell title="Verifying your email…" subtitle="This takes a second.">
+        <div className="tw:h-1.5 tw:overflow-hidden tw:rounded-pill tw:bg-surface-alt" role="progressbar" aria-label="Verifying">
+          <div className="tw:h-full tw:w-1/3 tw:animate-pulse tw:rounded-pill tw:bg-primary" />
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (state === "verified") {
+    return (
+      <AuthShell title="You're verified" subtitle="Your account is ready. Taking you to the site…">
+        <Button to="/" size="lg" block>
+          Continue
+        </Button>
+      </AuthShell>
+    );
+  }
+
+  if (sentTo) {
+    return (
+      <AuthShell
+        title="Check your email"
+        subtitle={
+          <>
+            If <strong className="tw:text-text">{sentTo}</strong> still needs verifying, a new link is on its way.
+          </>
+        }
+      >
+        <Button to="/login" variant="secondary" size="lg" block>
+          Back to sign in
+        </Button>
+      </AuthShell>
+    );
+  }
+
   return (
-    <div className="verify-email-container">
-      <div className="verify-email-card">
-        <h2 className="verify-email-status">{status}</h2>
-
-        {showResend && (
-          <div className="resend-section">
-            <input
-              type="email"
-              className="resend-input"
-              placeholder="Enter your email"
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-              required
-            />
-            <button className="resend-btn" onClick={handleResend}>
-              Resend Verification Email
-            </button>
-          </div>
-        )}
-
-        {!showResend && <p className="verify-email-wait">Please wait...</p>}
-      </div>
-    </div>
+    <AuthShell
+      title={failure ? "That link didn't work" : "Verify your email"}
+      subtitle="Enter your email and we'll send you a new verification link."
+      footer={
+        <>
+          Already verified?{" "}
+          <Link to="/login" className={textLink}>
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={resend} className="tw:space-y-5">
+        {failure && <Alert tone="error">{failure}</Alert>}
+        {error && <Alert tone="error">{error}</Alert>}
+        <Field
+          label="Email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          inputMode="email"
+          required
+        />
+        <Button type="submit" size="lg" block loading={loading}>
+          Send new link
+        </Button>
+      </form>
+    </AuthShell>
   );
 };
 

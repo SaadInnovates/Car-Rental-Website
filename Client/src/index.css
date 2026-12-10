@@ -40,11 +40,11 @@
   --color-sand: #efeae0;
   --color-sand-line: #e4dfd4;
   --color-sand-strong: #cfc8ba;
-  --color-green: #1f9d6b;
+  --color-green: #16794f;            /* 4.7:1 on its wash, 5.4:1 on white */
   --color-green-wash: #e3f4ec;
-  --color-red: #d64545;
+  --color-red: #b83232;              /* 5.0:1 on its wash, 5.9:1 on white */
   --color-red-wash: #fbe7e7;
-  --color-ochre: #b7791f;
+  --color-ochre: #8f5c12;            /* 5.1:1 on its wash */
 
   /* ---- Semantic: what a color is for (use these in components) ---- */
   --color-bg: var(--tw-color-paper);                 /* page background */

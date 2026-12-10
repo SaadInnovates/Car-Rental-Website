@@ -1,50 +1,78 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { authApi } from "../api";
-import "../styles/AuthForm.css";
+import AuthShell from "./AuthShell";
+import Alert from "./ui/Alert";
+import Button from "./ui/Button";
+import Field from "./ui/Field";
+import { textLink } from "./ui/styles";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
-  const [alert, setAlert] = useState({ message: "", type: "" });
+  const [sentTo, setSentTo] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setAlert({ message: "", type: "" });
-
+    setError("");
     try {
       await authApi.forgotPassword(email);
-      setAlert({
-        message: "If an account uses that email, a reset link is on its way. It works for 1 hour.",
-        type: "success",
-      });
-      setEmail("");
+      setSentTo(email.trim());
     } catch (err) {
-      setAlert({ message: err.message, type: "error" });
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
+  const footer = (
+    <>
+      Remembered it?{" "}
+      <Link to="/login" className={textLink}>
+        Back to sign in
+      </Link>
+    </>
+  );
+
+  if (sentTo) {
+    return (
+      <AuthShell
+        title="Check your email"
+        subtitle={
+          <>
+            If an account uses <strong className="tw:text-text">{sentTo}</strong>, a reset link is on its way. It works for 1
+            hour.
+          </>
+        }
+        footer={footer}
+      >
+        <Button variant="secondary" size="lg" block onClick={() => setSentTo("")}>
+          Use a different email
+        </Button>
+      </AuthShell>
+    );
+  }
+
   return (
-    <div className="auth-container">
-      <form className="auth-card" onSubmit={handleSubmit}>
-        <h2>Forgot Password</h2>
-        {alert.message && (
-          <div className={`alert-box ${alert.type}`}>{alert.message}</div>
-        )}
-        <input
+    <AuthShell title="Reset your password" subtitle="Enter your account's email and we'll send you a link to choose a new password." footer={footer}>
+      <form onSubmit={handleSubmit} className="tw:space-y-5">
+        {error && <Alert tone="error">{error}</Alert>}
+        <Field
+          label="Email"
           type="email"
-          placeholder="Enter your email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          inputMode="email"
           required
         />
-        <button type="submit" disabled={loading}>
-          {loading ? "Sending..." : "Send Reset Link"}
-        </button>
+        <Button type="submit" size="lg" block loading={loading}>
+          Send reset link
+        </Button>
       </form>
-    </div>
+    </AuthShell>
   );
 };
 
