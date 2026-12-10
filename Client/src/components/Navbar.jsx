@@ -5,6 +5,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 
 const Navbar = () => {
   const location = useLocation();
+  const isHome = location.pathname === "/";
 
   const { user, logout } = useContext(AuthContext);
   const [open, setOpen] = useState(false);
@@ -28,18 +29,19 @@ const Navbar = () => {
     navigate("/login");
   };
 
-  console.log("Navbar user:", user);
   return (
     <>
-      {/* Top Banner */}
-      <div className="top-banner">
-        <Link to="/cars">
-          Introducing flexible and affordable monthly rentals
-        </Link>
-      </div>
+      {/* Top Banner (not on the home page, where the film starts at the very top) */}
+      {!isHome && (
+        <div className="top-banner">
+          <Link to="/cars">
+            Introducing flexible and affordable monthly rentals
+          </Link>
+        </div>
+      )}
 
       {/* Main Navigation */}
-      <nav className="navbar navbar-light main-navbar">
+      <nav className={`navbar navbar-light main-navbar${isHome ? " main-navbar--home" : ""}`}>
         <div className="container-fluid px-4">
           {/* Logo */}
           <Link className="navbar-brand" to="/">

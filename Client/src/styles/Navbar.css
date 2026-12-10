@@ -14,7 +14,9 @@
 }
 
 /* --- Main Navigation Bar --- */
-.main-navbar {
+/* "nav." raises specificity above Bootstrap's .navbar { position: relative }, which is loaded
+   after this file and otherwise cancels the sticky positioning. */
+nav.main-navbar {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid #eee;
@@ -134,5 +136,49 @@
   .dropdown-item {
     white-space: normal; /* Wraps text to prevent horizontal menu scroll */
     padding: 14px 20px; /* Larger touch targets */
+  }
+}
+
+/* --- Home page: the navbar floats over the scroll film --- */
+/* Fixed (not sticky) on the home page so the film can start at the very top; it is
+   transparent while the film fills the screen (body.film-live, set by HomeFilm) and turns
+   solid once the page content scrolls over the film. */
+nav.main-navbar--home {
+  position: fixed;
+  left: 0;
+  right: 0;
+  transition: background 0.3s ease, border-color 0.3s ease;
+}
+
+body.film-live .main-navbar--home {
+  background: linear-gradient(180deg, rgba(14, 17, 22, 0.7) 0%, rgba(14, 17, 22, 0) 100%);
+  background-origin: border-box; /* otherwise the gradient repeats into the 1px border as a dark line */
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+}
+
+body.film-live .main-navbar--home .turo-logo,
+body.film-live .main-navbar--home .why-choose-btn {
+  color: #f6f3ec;
+}
+
+body.film-live .main-navbar--home .why-choose-btn:hover {
+  background: rgba(246, 243, 236, 0.12);
+}
+
+body.film-live .main-navbar--home .icon-button {
+  background: rgba(14, 17, 22, 0.35);
+  border-color: rgba(246, 243, 236, 0.35);
+  color: #f6f3ec;
+}
+
+body.film-live .main-navbar--home .user-icon {
+  color: #f6f3ec;
+}
+
+/* Small phones: the logo, this button and the menu don't fit on one line on the home page. */
+@media (max-width: 575.98px) {
+  .main-navbar--home .why-choose-btn {
+    display: none;
   }
 }

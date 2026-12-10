@@ -6,7 +6,7 @@ import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ScrollToTop from "./components/ScrollToTop";
-import Carousel from "./components/Carousel";
+import HomeFilm from "./components/HomeFilm";
 import CarCardsSection from "./components/CarCardsSection";
 const About = lazy(() => import("./components/About"));
 const HowItWorks = lazy(() => import("./components/HowItWorks"));
@@ -57,8 +57,10 @@ const App = () => {
           path="/"
           element={
             <>
-              <Carousel />
-              <CarCardsSection />
+              <HomeFilm />
+              <div className="home-after-film">
+                <CarCardsSection />
+              </div>
             </>
           }
         />

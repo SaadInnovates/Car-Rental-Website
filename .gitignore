@@ -29,3 +29,6 @@ Server/.test-uploads/
 .env.*
 !.env.example
 !**/.env.example
+
+# lets-scroll working files (renders, extracted frames). Final encoded assets are copied elsewhere.
+scroll-work/

@@ -152,5 +152,10 @@ Client/src/
   context/AuthContext.jsx   signed-in user; confirmed with GET /me on load (the cookie is invisible to scripts)
   routes/RoleRoute.jsx      route guard by minimum role
   utils/shrinkImage.js      downsizes photos in the browser before upload
+  components/HomeFilm.jsx   home-page hero: scroll-scrubbed film (engine in lib/letsScroll.js)
   components/ ...           UI, calling api/* only — never fetch/axios directly
 ```
+
+### Home page film
+
+The home hero is a scroll-scrubbed film: six 8-second clips of one continuous camera move (city → street → host's driveway → key handover → open road → overlook with the call to action), made with Google Flow (Veo 3.1 Lite) by chaining each clip from the previous clip's real last frame. Files in `Client/public/film/`: `<scene>.mp4` (16:9, 1280×720, keyframe every 8 frames) and `<scene>-m.mp4` (9:16 for phones, keyframe every 4 frames), plus `.webp` posters that are each clip's first frame. `lib/letsScroll.js` (vendored from the lets-scroll skill, MIT) fetches clips as blobs so seeking works on any host, loads only clips near the scroll position, serves the phone versions on phones, and shows only the stills under `prefers-reduced-motion`. Prompts and raw renders live in the git-ignored `scroll-work/` folder.
