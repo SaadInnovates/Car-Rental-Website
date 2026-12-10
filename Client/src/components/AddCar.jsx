@@ -1,51 +1,47 @@
 import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import CarForm from "./CarForm";
+import { useLocation, useNavigate } from "react-router-dom";
 import { hostApi } from "../api";
-import { EMPTY_CAR, FEATURE_CATEGORIES, formToCar } from "../utils/car";
-import "../styles/AddCar.css";
-import "../styles/AddEditCar.css";
+import { EMPTY_CAR, formToCar } from "../utils/car";
+import CarForm from "./CarForm";
 
 const AddCar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const isFromAdmin = location.state?.from === "admin" || location.pathname.startsWith("/admin");
+  const isAdmin = location.pathname.startsWith("/admin");
 
   const [data, setData] = useState(EMPTY_CAR);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(null);
 
   const submit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError("");
+    setSaving(true);
+    setNotice(null);
     try {
       const car = await hostApi.createCar(formToCar(data));
-      // Images are added on the edit page, once the car exists.
-      navigate(isFromAdmin ? `/admin/edit-car/${car.id}` : `/host/edit-car/${car.id}`, {
-        state: { from: isFromAdmin ? "admin" : "host", created: true },
-      });
+      // Photos are added on the edit page, once the car exists.
+      navigate(isAdmin ? `/admin/edit-car/${car.id}` : `/host/edit-car/${car.id}`, { state: { created: true }, replace: true });
     } catch (err) {
-      setError(err.message);
-      setLoading(false);
+      setNotice({ type: "error", text: err.message });
+      setSaving(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
   return (
-    <div className="add-car-page">
-      <div className="page-header">
-        <button className="back-button" onClick={() => navigate(isFromAdmin ? "/admin/dashboard" : "/host/dashboard")}>
-          ← Back to {isFromAdmin ? "Admin Dashboard" : "Host Dashboard"}
-        </button>
-        <h1>Add Car</h1>
-        {isFromAdmin && <span className="admin-badge">Admin Mode</span>}
-      </div>
-
-      <p className="hint">Add the car's details first. You can upload photos right after.</p>
-      {error && <div className="alert alert-danger">{error}</div>}
-
-      <CarForm data={data} setData={setData} onSubmit={submit} loading={loading} categories={FEATURE_CATEGORIES} />
-    </div>
+    <CarForm
+      title="List a car"
+      data={data}
+      setData={setData}
+      onSubmit={submit}
+      saving={saving}
+      submitLabel="Save and add photos"
+      notice={notice}
+      backTo={isAdmin ? "/admin/dashboard?tab=cars" : "/host/dashboard"}
+      backLabel={isAdmin ? "Admin" : "Hosting"}
+      adminMode={isAdmin}
+      photos={null}
+    />
   );
 };
 
