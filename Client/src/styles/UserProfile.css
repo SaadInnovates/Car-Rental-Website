@@ -1,10 +1,5 @@
 
 
-/* ================= GLOBAL ================= */
-body {
-  background: var(--tw-color-bg);
-  color: var(--tw-color-text);
-}
 
 .loading {
   text-align: center;
@@ -125,14 +120,14 @@ body {
   grid-column: 1 / -1;
 }
 
-label {
+.profile-dashboard label {
   display: block;
   font-size: 0.8rem;
   color: var(--tw-color-text-muted);
   margin-bottom: 0.4rem;
 }
 
-input {
+.profile-dashboard input {
   width: 100%;
   padding: 0.75rem 0.8rem;
   border-radius: var(--tw-radius-md);

@@ -37,6 +37,9 @@ const TicketThread = lazy(() => import("./components/TicketThread"));
 // Admin Pages
 const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
 
+// Development-only preview of shared components (dropped from production builds)
+const DesignPreview = import.meta.env.DEV ? lazy(() => import("./components/DesignPreview")) : null;
+
 // Routes Protection
 import RoleRoute from "./routes/RoleRoute";
 
@@ -64,6 +67,8 @@ const App = () => {
             </>
           }
         />
+
+        {DesignPreview && <Route path="/design" element={<DesignPreview />} />}
 
         {/* Public Pages */}
         <Route path="/about" element={<About />} />

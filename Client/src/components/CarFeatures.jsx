@@ -1,104 +1,35 @@
-import React from "react";
-import "../styles/CarFeatures.css";
+import { useState } from "react";
+import { activeFeatures } from "../utils/car";
 
-const CarFeatures = ({ features = {} }) => {
-  const categories = {
-    Safety: [
-      { key: "airbags", label: "Airbags", icon: "bi-shield-check" },
-      { key: "abs", label: "ABS", icon: "bi-sliders" },
-      { key: "backup_camera", label: "Backup camera", icon: "bi-camera-video" },
-      {
-        key: "blind_spot_monitor",
-        label: "Blind spot monitor",
-        icon: "bi-eye",
-      },
-      { key: "traction_control", label: "Traction control", icon: "bi-snow" },
-    ],
-    Comfort: [
-      { key: "ac", label: "Air conditioning", icon: "bi-thermometer-snow" },
-      { key: "premium_audio", label: "Premium audio", icon: "bi-music-note" },
-      { key: "bluetooth", label: "Bluetooth", icon: "bi-bluetooth" },
-      { key: "usb_ports", label: "USB ports", icon: "bi-usb-plug" },
-      { key: "sunroof", label: "Sunroof", icon: "bi-brightness-high" },
-    ],
-    Convenience: [
-      { key: "keyless_entry", label: "Keyless entry", icon: "bi-key" },
-      { key: "push_start", label: "Push start", icon: "bi-play-circle" },
-      { key: "parking_sensors", label: "Parking sensors", icon: "bi-camera" },
-      {
-        key: "cruise_control",
-        label: "Cruise control",
-        icon: "bi-speedometer",
-      },
-      {
-        key: "auto_headlights",
-        label: "Auto headlights",
-        icon: "bi-lightbulb",
-      },
-    ],
-  };
+const VISIBLE = 8;
 
-  // Main features like seats, transmission, fuel
-  const mainFeatures = [
-    { key: "seats", label: "Seats", icon: "bi-people-fill" },
-    { key: "transmission", label: "Transmission", icon: "bi-gear-fill" },
-    { key: "fuel_type", label: "Fuel Type", icon: "bi-droplet-half" },
-  ];
+/** Two-column list of what the car offers. Renders nothing when the host ticked no features. */
+const CarFeatures = ({ features }) => {
+  const [all, setAll] = useState(false);
+  const list = activeFeatures(features);
+  if (list.length === 0) return null;
+  const shown = all ? list : list.slice(0, VISIBLE);
 
   return (
-    <div className="car-features">
-      <h3 className="features-title">Features & Amenities</h3>
-
-      {/* Main features */}
-      <div className="feature-category">
-        <h4>General</h4>
-        <div className="features-grid">
-          {mainFeatures.map((item) => (
-            <div key={item.key} className="feature-card active">
-              <i className={`bi ${item.icon}`} />
-              <span>{item.label}</span>
-              <span className="status">{features[item.key]}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Nested features */}
-      {Object.entries(categories).map(([category, items]) => (
-        <div key={category} className="feature-category">
-          <h4>{category}</h4>
-          <div className="features-grid">
-            {items.map((item) => {
-              const categoryKey = category.toLowerCase(); // safety, comfort, convenience
-              const active =
-                features[categoryKey] &&
-                features[categoryKey][item.key] === true;
-
-              return (
-                <div
-                  key={item.key}
-                  className={`feature-card ${active ? "active" : "inactive"}`}
-                >
-                  <i className={`bi ${item.icon}`} />
-                  <span>{item.label}</span>
-                  <span className="status">{active ? "✓" : "—"}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-
-      <div className="extra-info">
-        <h4>Additional information</h4>
-        <ul>
-          <li>Fuel: Return with same level</li>
-          <li>Mileage: 200 miles/day included</li>
-          <li>Extra mileage: $0.35 / mile</li>
-          <li>Tolls: Guest responsibility</li>
-        </ul>
-      </div>
-    </div>
+    <>
+      <ul className="tw:m-0 tw:grid tw:list-none tw:gap-x-8 tw:gap-y-3.5 tw:p-0 tw:sm:grid-cols-2">
+        {shown.map((f) => (
+          <li key={f.key} className="tw:flex tw:items-center tw:gap-3.5">
+            <i className={`bi ${f.icon} tw:w-5 tw:text-center tw:text-lg tw:text-text-muted`} aria-hidden="true" />
+            {f.label}
+          </li>
+        ))}
+      </ul>
+      {list.length > VISIBLE && (
+        <button
+          type="button"
+          onClick={() => setAll((v) => !v)}
+          className="tw:mt-5 tw:border-0 tw:bg-transparent tw:p-0 tw:font-semibold tw:text-text tw:underline tw:underline-offset-4"
+        >
+          {all ? "Show fewer" : `Show all ${list.length} features`}
+        </button>
+      )}
+    </>
   );
 };
 

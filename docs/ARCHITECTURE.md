@@ -153,6 +153,7 @@ Client/src/
   routes/RoleRoute.jsx      route guard by minimum role
   utils/shrinkImage.js      downsizes photos in the browser before upload
   components/HomeFilm.jsx   home-page hero: scroll-scrubbed film (engine in lib/letsScroll.js)
+  components/ui/            shared Tailwind pieces: Button, CarCard, Field (labelled inputs)
   index.css                 design tokens (Tailwind v4 @theme), cascade layers, Bootstrap theming
   lib/palette.js            the same brand colors for JS consumers (charts, date pickers, the film)
   components/ ...           UI, calling api/* only — never fetch/axios directly
@@ -162,7 +163,7 @@ Client/src/
 
 Visual direction lives in `DESIGN-BRIEF.md`; its palette, type, radii, shadows and motion are tokens in `src/index.css` (one `@theme` block). Tailwind v4 runs through `@tailwindcss/vite` with the `tw` prefix (`tw:flex`, `tw:bg-primary`, `tw:rounded-md`) because Bootstrap, still used by older screens, owns many of the same class names. Every token is also a CSS variable with that prefix, so component CSS uses `var(--tw-color-text)`, `var(--tw-radius-md)`, `var(--tw-shadow-md)` and so on; hard-coded hex values, radii and shadows do not belong in component styles.
 
-Cascade layers, lowest first: `bootstrap`, `sw` (the film engine), then Tailwind's `theme, base, components, utilities`. Component files in `src/styles` are unlayered and win over all of them; a Tailwind utility class wins over Bootstrap. Semantic color tokens (`bg`, `surface`, `text`, `text-muted`, `border`, `primary`, `on-primary`, `accent`, `inverse`, `success`, `danger`, ...) are what components use, so a dark theme later is a second set of values for the same names. Amber is a fill (text on it is Midnight, `on-primary`); text links on light backgrounds use `accent` (`#0E766D`, AA on white and Paper). The font is Plus Jakarta Sans, self-hosted through `@fontsource-variable`. New and redesigned screens use Tailwind classes; the remaining plain CSS is replaced screen by screen.
+Cascade layers, lowest first: `bootstrap`, `sw` (the film engine), then Tailwind's `theme, base, components, utilities`. Component files in `src/styles` are unlayered and win over all of them; a Tailwind utility class wins over Bootstrap. Semantic color tokens (`bg`, `surface`, `text`, `text-muted`, `border`, `primary`, `on-primary`, `accent`, `inverse`, `success`, `danger`, ...) are what components use, so a dark theme later is a second set of values for the same names. Amber is a fill (text on it is Midnight, `on-primary`); text links on light backgrounds use `accent` (`#0E766D`, AA on white and Paper). The font is Plus Jakarta Sans, self-hosted through `@fontsource-variable`. New and redesigned screens use Tailwind classes and the shared pieces in `components/ui`; the remaining plain CSS is replaced screen by screen. Stylesheets in `src/styles` are global once loaded (a single-page app never unloads them), so their selectors must be scoped to a page's root class, never bare elements like `p` or `section`. Redesigned so far: car details (gallery, booking box, features, reviews, host, support form).
 
 ### Home page film
 

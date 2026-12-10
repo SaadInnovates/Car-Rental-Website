@@ -3,26 +3,33 @@
 export const FEATURE_CATEGORIES = {
   Safety: [
     { key: "airbags", label: "Airbags", icon: "bi-shield-check" },
-    { key: "abs", label: "ABS", icon: "bi-sliders" },
+    { key: "abs", label: "ABS brakes", icon: "bi-sliders" },
     { key: "backup_camera", label: "Backup camera", icon: "bi-camera-video" },
     { key: "blind_spot_monitor", label: "Blind spot monitor", icon: "bi-eye" },
     { key: "traction_control", label: "Traction control", icon: "bi-snow" },
   ],
   Comfort: [
     { key: "ac", label: "Air conditioning", icon: "bi-thermometer-snow" },
-    { key: "premium_audio", label: "Premium audio", icon: "bi-music-note" },
+    { key: "premium_audio", label: "Premium audio", icon: "bi-music-note-beamed" },
     { key: "bluetooth", label: "Bluetooth", icon: "bi-bluetooth" },
-    { key: "usb_ports", label: "USB ports", icon: "bi-usb-plug" },
+    { key: "usb_ports", label: "USB charging", icon: "bi-usb-plug" },
     { key: "sunroof", label: "Sunroof", icon: "bi-brightness-high" },
   ],
   Convenience: [
     { key: "keyless_entry", label: "Keyless entry", icon: "bi-key" },
-    { key: "push_start", label: "Push start", icon: "bi-play-circle" },
-    { key: "parking_sensors", label: "Parking sensors", icon: "bi-camera" },
-    { key: "cruise_control", label: "Cruise control", icon: "bi-speedometer" },
-    { key: "auto_headlights", label: "Auto headlights", icon: "bi-lightbulb" },
+    { key: "push_start", label: "Push-button start", icon: "bi-power" },
+    { key: "parking_sensors", label: "Parking sensors", icon: "bi-broadcast" },
+    { key: "cruise_control", label: "Cruise control", icon: "bi-speedometer2" },
+    { key: "auto_headlights", label: "Automatic headlights", icon: "bi-lightbulb" },
   ],
 };
+
+/** The features this car has, in catalogue order. */
+export function activeFeatures(features = {}) {
+  // The car form saves { Safety: { airbags: true } }; accept lower-case group names too.
+  const has = (group, key) => (features[group] ?? features[group.toLowerCase()])?.[key] === true;
+  return Object.entries(FEATURE_CATEGORIES).flatMap(([group, items]) => items.filter((f) => has(group, f.key)));
+}
 
 export const EMPTY_CAR = {
   brand: "",

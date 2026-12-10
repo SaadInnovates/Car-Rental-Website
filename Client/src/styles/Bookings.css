@@ -1,207 +1,106 @@
-/* ===== Bookings.css - Mobile First ===== */
-.booking-widget {
-  background-color: var(--tw-color-surface);
-  border-radius: var(--tw-radius-md);
-  padding: 1.2rem;
+/* react-date-range inside the booking box. Tailwind can't reach the library's markup, so its
+   classes are themed here, scoped to .booking-calendar. */
+.booking-calendar .rdrCalendarWrapper {
   width: 100%;
-  max-width: 100%;
-  box-shadow: var(--tw-shadow-md);
-  margin-bottom: 1rem;
-}
-
-.booking-widget h3 {
-  font-size: 1.2rem;
-  margin-bottom: 1.2rem;
+  background: transparent;
   color: var(--tw-color-text);
+  font-family: var(--tw-font-sans);
+  font-size: 14px;
+}
+
+.booking-calendar .rdrMonth {
+  width: 100%;
+  padding: 0;
+}
+
+.booking-calendar .rdrMonthAndYearWrapper {
+  height: 52px;
+  padding: 0;
+}
+
+.booking-calendar .rdrMonthAndYearPickers select {
+  padding: 6px 26px 6px 10px;
+  color: var(--tw-color-text);
+  font-family: inherit;
   font-weight: 600;
-  text-align: left;
 }
 
-/* ===== DateRangePicker Scrollable Container ===== */
-.date-range-container {
-  display: flex;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch; /* smooth scroll on iOS */
-  gap: 0.5rem;
-  margin-bottom: 1.2rem;
-  padding-bottom: 0.5rem;
+.booking-calendar .rdrMonthAndYearPickers select:hover {
+  background-color: var(--tw-color-surface-alt);
 }
 
-/* Optional: hide scrollbar */
-.date-range-container::-webkit-scrollbar {
+.booking-calendar .rdrNextPrevButton {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: var(--tw-radius-pill);
+  background: var(--tw-color-surface-alt);
+}
+
+.booking-calendar .rdrNextPrevButton:hover {
+  background: var(--tw-color-border);
+}
+
+.booking-calendar .rdrPprevButton i {
+  border-color: transparent var(--tw-color-text) transparent transparent;
+}
+
+.booking-calendar .rdrNextButton i {
+  border-color: transparent transparent transparent var(--tw-color-text);
+}
+
+/* The month and year pickers above already name the month. */
+.booking-calendar .rdrMonthName {
   display: none;
 }
-.date-range-container {
-  scrollbar-width: none; /* Firefox */
-}
 
-/* Each month fixed width */
-.rdrCalendarWrapper {
-  flex: 0 0 300px; /* adjust width for smooth scrolling */
-  min-width: 300px;
-  border-radius: var(--tw-radius-sm);
-  box-shadow: var(--tw-shadow-md);
-  font-size: 0.85rem;
-}
-
-/* Stack months horizontally */
-.rdrMonths {
-  flex-direction: row !important;
-  gap: 1rem;
-}
-
-/* Month padding */
-.rdrMonth {
-  padding: 0.5rem !important;
-}
-
-/* Weekday styling */
-.rdrWeekDay {
-  font-size: 0.75rem;
-  padding: 0.5rem 0;
+.booking-calendar .rdrWeekDay {
   color: var(--tw-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.rdrMonthName,
-.rdrDayNumber span {
+.booking-calendar .rdrDay {
+  height: 42px;
+}
+
+.booking-calendar .rdrDayNumber {
+  font-weight: 500;
+}
+
+.booking-calendar .rdrDayNumber span {
   color: var(--tw-color-text);
 }
 
-.rdrDayPassive .rdrDayNumber span,
-.rdrDayDisabled .rdrDayNumber span {
+/* Other months' days add noise; the month header already says where you are. */
+.booking-calendar .rdrDayPassive {
+  visibility: hidden;
+}
+
+/* Taken or past days: crossed out, never coloured. */
+.booking-calendar .rdrDayDisabled {
+  background: transparent;
+}
+
+.booking-calendar .rdrDayDisabled .rdrDayNumber span {
   color: var(--tw-color-text-subtle);
+  text-decoration: line-through;
 }
 
-/* Day styling */
-.rdrDay {
-  height: 36px !important;
-  font-size: 0.85rem;
+.booking-calendar .rdrDayToday .rdrDayNumber span:after {
+  background: var(--tw-color-primary);
 }
 
-/* Highlight selected days */
-.rdrDayToday {
-  border: 2px solid var(--tw-color-primary) !important;
-  color: var(--tw-color-accent) !important;
-  font-weight: 600;
-}
-
-.rdrDay.rdrStartEdge,
-.rdrDay.rdrEndEdge {
-  background-color: var(--tw-color-primary) !important;
-  color: var(--tw-color-on-primary) !important;
-  font-weight: 600;
-}
-
-.rdrDay.rdrInRange {
-  background-color: rgb(245 165 36 / 0.15) !important;
-}
-
-/* ===== Booking Summary ===== */
-.booking-summary {
-  border-top: 1px solid var(--tw-color-border);
-  padding-top: 1rem;
-  margin-bottom: 1rem;
-}
-
-.summary-row {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 0.8rem;
-  font-size: 0.9rem;
-  color: var(--tw-color-text-muted);
-  align-items: center;
-}
-
-.summary-row.total {
-  font-weight: 600;
-  font-size: 1rem;
-  border-top: 1px solid var(--tw-color-border);
-  padding-top: 0.8rem;
-  margin-top: 0.8rem;
-  color: var(--tw-color-text);
-}
-
-/* Messages */
-.booking-message {
-  padding: 0.8rem;
-  border-radius: var(--tw-radius-sm);
-  margin-bottom: 1rem;
-  text-align: center;
-  font-size: 0.85rem;
-}
-
-.booking-message.error {
-  background-color: var(--tw-color-danger-soft);
-  color: var(--tw-color-danger);
-}
-
-.booking-message.success {
-  background-color: var(--tw-color-success-soft);
-  color: var(--tw-color-success);
-}
-
-/* Button */
-.book-now-button {
-  width: 100%;
-  padding: 1rem;
-  background-color: var(--tw-color-primary);
+/* The selected range sits on amber: dark text (the library's white fails contrast on amber). */
+.booking-calendar .rdrDay:not(.rdrDayPassive) .rdrInRange ~ .rdrDayNumber span,
+.booking-calendar .rdrDay:not(.rdrDayPassive) .rdrStartEdge ~ .rdrDayNumber span,
+.booking-calendar .rdrDay:not(.rdrDayPassive) .rdrEndEdge ~ .rdrDayNumber span,
+.booking-calendar .rdrDay:not(.rdrDayPassive) .rdrSelected ~ .rdrDayNumber span {
   color: var(--tw-color-on-primary);
-  border: none;
-  border-radius: var(--tw-radius-pill);
-  font-weight: 600;
-  cursor: pointer;
-  font-size: 1rem;
-  transition: background-color var(--tw-duration-base) var(--tw-ease-out);
-  margin-top: 0.5rem;
+  font-weight: 700;
 }
 
-.book-now-button:hover:not(:disabled) {
-  background-color: var(--tw-color-primary-hover);
-}
-
-.book-now-button:disabled {
-  background-color: var(--tw-color-surface-alt);
-  cursor: not-allowed;
-}
-
-/* Tablet */
-@media (min-width: 768px) {
-  .booking-widget {
-    padding: 1.5rem;
-  }
-
-  .booking-widget h3 {
-    font-size: 1.3rem;
-  }
-
-  /* On tablet, show months side by side (2 or more) */
-  .rdrMonths {
-    flex-direction: row !important;
-  }
-
-  .rdrMonth {
-    flex: 0 0 320px;
-    min-width: 320px;
-  }
-}
-
-/* Very small screens */
-@media (max-width: 320px) {
-  .rdrCalendarWrapper {
-    min-width: 260px;
-  }
-
-  .rdrDay {
-    height: 32px !important;
-    font-size: 0.8rem;
-  }
-}
-
-/* Selected range sits on amber: dark text (the library's white fails contrast on amber). */
-.rdrCalendarWrapper .rdrDay:not(.rdrDayPassive) .rdrInRange ~ .rdrDayNumber span,
-.rdrCalendarWrapper .rdrDay:not(.rdrDayPassive) .rdrStartEdge ~ .rdrDayNumber span,
-.rdrCalendarWrapper .rdrDay:not(.rdrDayPassive) .rdrEndEdge ~ .rdrDayNumber span,
-.rdrCalendarWrapper .rdrDay:not(.rdrDayPassive) .rdrSelected ~ .rdrDayNumber span {
-  color: var(--tw-color-on-primary);
-  font-weight: 600;
+/* The middle of the range is a lighter amber, so the two chosen days stand out. */
+.booking-calendar .rdrInRange {
+  background: var(--tw-color-primary-soft) !important;
 }

@@ -52,7 +52,7 @@
 }
 
 /* Textarea */
-textarea {
+.admin-reply-page textarea {
   width: 100%;
   min-height: 120px;
   padding: 14px 16px;

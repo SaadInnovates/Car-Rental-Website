@@ -8,15 +8,15 @@
   transition: background var(--tw-duration-base) var(--tw-ease-out);
 }
 
-h1,
-h2,
-h3,
-h4 {
+.host-dashboard h1,
+.host-dashboard h2,
+.host-dashboard h3,
+.host-dashboard h4 {
   margin: 0 0 12px 0;
   color: var(--tw-color-text);
 }
 
-p {
+.host-dashboard p {
   margin: 4px 0;
 }
 
