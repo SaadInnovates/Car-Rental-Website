@@ -37,6 +37,9 @@
        connectors: [clipUrl, …],          // length = sections.length - 1 (nulls allowed)
        connectorsMobile: [clipUrl, …],    // optional lighter connectors for phones (same length)
        onPast: past => …,                 // optional: called when scrolling past / back into the film
+       ease: 0.18,          // optional: share of the gap to the scroll position the video closes per frame
+       lookahead: 1.6,      // optional: viewport heights ahead of a clip at which it starts loading
+       preloadAll: false,   // optional: after each clip loads, fetch the next one in order
 
    MOBILE (the clipMobile/connectorsMobile variants are the opt-in mobile version;
    the rest of the phone handling below is always on)
@@ -91,6 +94,8 @@ export function mountLetsScroll(container, config) {
   const DIVE_W = config.diveScroll || 1.3;
   const CONN_W = config.connScroll || 0.9;
   const CROSSFADE = (config.crossfade != null) ? config.crossfade : 0.12;  // seam dissolve width (vh)
+  const EASE = config.ease || 0.18;        // share of the gap to the scroll target the video closes per frame
+  const LOOKAHEAD = config.lookahead || 1.6; // start loading a clip this many viewport heights early
   const N = SECTIONS.length;
   if (!N) return () => {};
 
@@ -232,6 +237,7 @@ export function mountLetsScroll(container, config) {
         v.addEventListener('seeked', () => { s.el.classList.add('has-clip'); }, { once: true });
         v.addEventListener('loadeddata', () => { try { v.pause(); } catch { /* best effort */ } if (userReady) primeVideo(v); });
         s.el.appendChild(v); s.video = v; s.hasClip = true;
+        if (config.preloadAll) { const next = SEGMENTS.find(x => !x.loading && x.clip); if (next) loadClip(next); }
       }).catch(() => { s.loading = false; });
   }
 
@@ -244,7 +250,7 @@ export function mountLetsScroll(container, config) {
 
     for (let i = 0; i < NSEG; i++) {
       const s = SEGMENTS[i];
-      if (y > s.start - 1.6 * vh && y < s.end + 1.6 * vh) loadClip(s);
+      if (y > s.start - LOOKAHEAD * vh && y < s.end + LOOKAHEAD * vh) loadClip(s);
       const local = clamp((y - s.start) / (s.end - s.start), 0, 1);
       s.target = s.linger ? lingerEase(local, s.linger) : local;
       let outside = 0;
@@ -268,7 +274,9 @@ export function mountLetsScroll(container, config) {
       else cop = (before || after) ? 0 : smooth(1 - Math.abs(pr - 0.5) / 0.5);
       const c = copies[i];
       c.style.opacity = cop;
-      c.style.transform = reduce ? 'none' : `translateY(${(0.5 - pr) * 4}vh)`;
+      // `translate` composes with the CSS transform, which centres the copy on desktop
+      // (translateY(-50%)); setting `transform` here would drop that and push the copy down.
+      c.style.translate = reduce ? 'none' : `0 ${(0.5 - pr) * 4}vh`;
       c.style.pointerEvents = cop > 0.5 ? 'auto' : 'none';
     }
 
@@ -291,7 +299,9 @@ export function mountLetsScroll(container, config) {
 
   function raf() {
     if (!alive) return;
-    const eps = isMobile() ? 0.02 : 0.008;   // coarser seek step on phones = fewer decodes
+    // Skip seeks smaller than about half a frame (clips are 24 fps): they can't show a new frame,
+    // but each one still costs a decode and blocks the next seek until it resolves.
+    const eps = 0.02;
     for (let i = 0; i < NSEG; i++) {
       const s = SEGMENTS[i];
       if (!s.hasClip || !s.ready || !s.video) continue;
@@ -300,7 +310,7 @@ export function mountLetsScroll(container, config) {
       // cur keeps lerping, so we snap to the latest target the moment it's free.
       if (s.video.seeking) continue;
       if (!s.visible && Math.abs(s.cur - s.target) < 0.002) continue;
-      s.cur += (s.target - s.cur) * (reduce ? 1 : 0.18);
+      s.cur += (s.target - s.cur) * (reduce ? 1 : EASE);
       const dur = s.video.duration || 1;
       const t = clamp(s.cur, 0, 0.999) * dur;
       if (Math.abs(s.video.currentTime - t) > eps) { try { s.video.currentTime = t; } catch { /* best effort */ } }
@@ -327,7 +337,7 @@ export function mountLetsScroll(container, config) {
   window.addEventListener('touchstart', onFirstGesture, { once: true, passive: true, ...sig });
 
   // Particles are a per-frame cost we can't afford alongside video scrubbing on a phone.
-  seedParticles(particles, reduce || coarse);
+  seedParticles(particles, reduce || coarse || config.atmosphere === false);
   window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(read); } }, { passive: true, ...sig });
   // Mobile browsers fire `resize` every time the URL bar slides in/out. Re-running
   // layout() there rebuilds the track height and yanks the scroll position, so on
