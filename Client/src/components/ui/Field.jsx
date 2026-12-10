@@ -3,7 +3,8 @@ import { useId, useState } from "react";
 const control =
   "tw:block tw:w-full tw:rounded-md tw:border tw:border-border-strong tw:bg-surface tw:px-3.5 tw:text-[0.9375rem] tw:text-text " +
   "tw:outline-none tw:transition-colors tw:duration-150 tw:placeholder:text-text-muted tw:hover:border-text-subtle " +
-  "tw:focus:border-text tw:focus:ring-2 tw:focus:ring-primary/30 tw:aria-invalid:border-danger";
+  "tw:focus:border-text tw:focus:ring-2 tw:focus:ring-primary/30 tw:aria-invalid:border-danger " +
+  "tw:disabled:cursor-not-allowed tw:disabled:border-border tw:disabled:bg-surface-alt tw:disabled:text-text-muted";
 
 /**
  * Labelled form control. `as="textarea"` for multi-line text; `type="password"` adds a

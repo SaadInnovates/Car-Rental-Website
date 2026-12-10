@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
  *   <Button variant="secondary">…</Button>     outlined, for everything else that matters
  *   <Button variant="ghost">…</Button>         text-only, for low-priority actions
  *   <Button variant="inverse">…</Button>       Midnight, for use on photos and Paper when amber is taken
+ *   <Button variant="danger">…</Button>        red, only to confirm something destructive
  *   <Button to="/cars">…</Button>              renders a router Link instead of a <button>
  */
 const base =
@@ -22,6 +23,7 @@ const variants = {
   ghost: "tw:border-transparent tw:bg-transparent tw:text-text tw:hover:bg-surface-alt tw:hover:text-text",
   inverse:
     "tw:border-transparent tw:bg-inverse tw:text-on-inverse tw:hover:bg-inverse-alt tw:hover:text-on-inverse",
+  danger: "tw:border-transparent tw:bg-danger tw:text-white tw:hover:bg-danger/90 tw:hover:text-white",
 };
 
 const sizes = {
