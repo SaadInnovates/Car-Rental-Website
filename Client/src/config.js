@@ -1,5 +1,5 @@
 // App-wide configuration.
-// By default the API is reached on this site's own origin (/api/v1): on Vercel it is the API function
+// By default the API is reached on this site's own origin (/api/v1): on Vercel it is the `api` service
 // in the same project (root vercel.json), and in development Vite forwards /api (vite.config.js). Same-origin is what lets the
 // session live in a secure httpOnly cookie. Set VITE_API_URL only if the API is on a same-site
 // domain of its own (e.g. https://api.example.com next to https://example.com).

@@ -6,8 +6,8 @@ Car rental marketplace: renters book cars listed by hosts; admins moderate.
 
 | Piece | Runs on | Notes |
 |---|---|---|
-| Client (React + Vite SPA) | **Vercel** | Static build from `Client/`. The root `vercel.json` sends `/api/*` to the API function and every other route to `index.html`. |
-| Server (Express API) | **Vercel Function** (same project) | `api/index.mjs` exports the Express app; the API is same-origin, so the session cookie is first-party and there is no CORS. Stateless: no local files, sessions are signed cookies, shared state lives in Postgres/Redis, so instances scale with traffic. Background mail is kept alive with `waitUntil`. Health check `GET /api/v1/health`. `Server/src/server.js` (listen + in-process timer) is for local development and long-running hosts such as Render (`render.yaml`). |
+| Client (React + Vite SPA) | **Vercel** service `client` | Static build from `Client/`. The root `vercel.json` (Vercel Services, beta) sends `/api/*` to the `api` service and everything else to `client`, which falls back to `index.html` for app routes. |
+| Server (Express API) | **Vercel** service `api` (a Vercel Function, same project) | `Server/index.js` exports the Express app; the API is same-origin, so the session cookie is first-party and there is no CORS. Stateless: no local files, sessions are signed cookies, shared state lives in Postgres/Redis, so instances scale with traffic. Background mail is kept alive with `waitUntil`. Health check `GET /api/v1/health`. `Server/src/server.js` (listen + in-process timer) is for local development and long-running hosts such as Render (`render.yaml`). |
 | Cache + rate limits | **Redis** (optional) | Upstash via `REDIS_URL`. Without it, both live in each function instance's memory, so limits are per instance. |
 | Card payments | **Stripe Checkout** (optional) | Hosted payment page; state changes arrive by signed webhook. Without keys, cash on pickup only. |
 | Error tracking | **Sentry** (optional) | Server and browser, enabled by `SENTRY_DSN` / `VITE_SENTRY_DSN`. |

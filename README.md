@@ -3,7 +3,7 @@
 Renters find and book cars listed by local hosts; hosts manage listings, availability and booking requests; admins moderate users, listings, bookings and support.
 
 - **Client**: React 19 + Vite SPA, and
-- **API**: Node 22 + Express 5 + Drizzle ORM, both deployed as one **Vercel** project (the API runs as a Vercel Function at `/api`)
+- **API**: Node 22 + Express 5 + Drizzle ORM, both deployed as one **Vercel** project with two services (the API runs as a Vercel Function at `/api`)
 - **Database**: PostgreSQL on **Supabase**
 - **Images**: **Cloudinary**
 - **Optional**: Redis (cache + shared rate limits), Stripe Checkout (card payments), Sentry (error tracking)
@@ -80,7 +80,7 @@ Create a free **Upstash** Redis database and copy its URL (`rediss://…` for Up
 3. Without these two, the site offers cash on pickup only.
 
 ### 5. Vercel (site and API)
-1. **Add New → Project** → import the repo. Keep **Root Directory** as the repository root: [`vercel.json`](vercel.json) builds `Client/` into the static site and serves the API from [`api/index.mjs`](api/index.mjs) on the same domain, so the session is a first-party httpOnly cookie and there is no CORS.
+1. **Add New → Project** → import the repo. Keep **Root Directory** as the repository root: [`vercel.json`](vercel.json) defines two [Vercel Services](https://vercel.com/docs/services) (beta): `client` (the Vite site in `Client/`) and `api` (the Express app, entry [`Server/index.js`](Server/index.js)). `/api/*` goes to `api` and everything else to `client`, on the same domain, so the session is a first-party httpOnly cookie and there is no CORS. Migrations are not part of the build.
 2. **Environment Variables** (Production), all from `Server/.env.example`:
    `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET` (`openssl rand -hex 32`), `CLIENT_URL` (the site's URL, e.g. `https://autoinnovates.vercel.app`), `MAIL_DRIVER=smtp` with the SMTP settings, `MAIL_FROM`, `SUPPORT_INBOX`, `STORAGE_DRIVER=cloudinary`, `CLOUDINARY_URL`,
    `CRON_SECRET` (any random string of 16+ characters), `UPLOAD_MAX_MB=4` (Vercel accepts request bodies up to 4.5 MB), `DB_POOL_MAX=3`, `NODEJS_HELPERS=0`; optionally `REDIS_URL`, the Stripe keys and `SENTRY_DSN`.
