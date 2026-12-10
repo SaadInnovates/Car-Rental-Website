@@ -1,11 +1,12 @@
 // Creates the first admin, or promotes an existing account.
 // Usage: npm run db:seed:admin -- admin@example.com "Admin Name"
 // The password is read from the ADMIN_PASSWORD environment variable (never from argv/shell history).
+// The email and name may come from ADMIN_EMAIL and ADMIN_NAME instead of the arguments.
 import { usersRepository } from "../src/modules/users/users.repository.js";
 import { hashPassword } from "../src/modules/auth/auth.service.js";
 import { closeDb } from "../src/db/client.js";
 
-const [emailArg, name = "Administrator"] = process.argv.slice(2);
+const [emailArg = process.env.ADMIN_EMAIL, name = process.env.ADMIN_NAME || "Administrator"] = process.argv.slice(2);
 const password = process.env.ADMIN_PASSWORD;
 const email = emailArg?.trim().toLowerCase();
 

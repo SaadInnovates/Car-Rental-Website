@@ -12,16 +12,16 @@ Car rental marketplace: renters book cars listed by hosts; admins moderate.
 | Card payments | **Stripe Checkout** (optional) | Hosted payment page; state changes arrive by signed webhook. Without keys, cash on pickup only. |
 | Error tracking | **Sentry** (optional) | Server and browser, enabled by `SENTRY_DSN` / `VITE_SENTRY_DSN`. |
 | Database (Postgres) | **Supabase** | Server connects through the Supavisor **pooler** (Render has no IPv6, Supabase direct connections are IPv6-only). SSL on. |
-| Images | **Cloudflare R2** | Uploaded by the server through the S3 API, served from the bucket's public/custom domain (CDN). DB stores the object key. |
+| Images | **Cloudinary** | Uploaded by the server (already resized to WebP), served from Cloudinary's CDN at `res.cloudinary.com`. The DB stores the object key; `lib/storage` turns it into a URL. Chosen over Cloudflare R2 because its free plan needs no card. |
 | Email | SMTP (nodemailer) | Any SMTP provider; credentials from env. |
 
 ```
 Browser ──► Vercel ── /* ─────► SPA (static)
    │           └──── /api/* ──► Render (Express /api/v1) ──► Supabase Postgres
    │                                    ├──────────────────► Redis (cache, rate limits)
-   │                                    ├──────────────────► Cloudflare R2 (put/delete)
+   │                                    ├──────────────────► Cloudinary (upload/destroy)
    │                                    └──────────────────► Stripe API (checkout, refunds)
-   ├──────── <img src> ────────────────────────────────────► R2 public domain / CDN
+   ├──────── <img src> ────────────────────────────────────► Cloudinary CDN
    └──────── card payment ─► Stripe Checkout ── webhook ──► Render /api/v1/payments/stripe/webhook
 ```
 
@@ -39,7 +39,7 @@ Server/
       client.js               pg Pool + drizzle instance
       schema.js               all tables, enums, relations, indexes
     instrument.js             Sentry, loaded with --import before the app (only when SENTRY_DSN is set)
-    lib/                      framework-free helpers: errors, logger, mailer, storage (R2), images (sharp),
+    lib/                      framework-free helpers: errors, logger, mailer, storage (Cloudinary), images (sharp),
                               cache (Redis/memory), session (cookie), payments (Stripe), tokens, pagination
     middleware/               authenticate, authorize(role), validate(zod), upload, rateLimit, errorHandler
     jobs/maintenance.js       periodic housekeeping (expire stale requests, purge used tokens)
@@ -138,7 +138,7 @@ HTTP: every API response is `Cache-Control: no-store` unless it opts in. Public 
 
 - Stateless API → add Render instances freely; set `REDIS_URL` first so cache and rate limits are shared.
 - Pagination everywhere; list queries select only the columns they return; car list uses one query with aggregates (no N+1).
-- Images never pass through Vercel's functions and are served from R2's CDN, not the API. Photos are shrunk in the browser before upload and re-encoded on the server.
+- Images never pass through Vercel's functions and are served from Cloudinary's CDN, not the API. Photos are shrunk in the browser before upload and re-encoded on the server.
 - Pool size from env (`DB_POOL_MAX`), sized to the Supabase pooler limit ÷ instances. Advisory locks need the **session** pooler (port 5432), not the transaction pooler.
 - Structured JSON logs (pino) with a request id on every line; unexpected 500s go to Sentry when configured.
 

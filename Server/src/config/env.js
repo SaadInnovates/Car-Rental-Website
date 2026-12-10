@@ -37,12 +37,10 @@ const schema = z
     MAIL_FROM: z.string().default("AutoInnovates <no-reply@autoinnovates.local>"),
     SUPPORT_INBOX: z.email().optional(),
 
-    STORAGE_DRIVER: z.enum(["r2", "local"]).default("local"),
-    R2_ACCOUNT_ID: z.string().optional(),
-    R2_ACCESS_KEY_ID: z.string().optional(),
-    R2_SECRET_ACCESS_KEY: z.string().optional(),
-    R2_BUCKET: z.string().optional(),
-    R2_PUBLIC_URL: z.url().optional(), // e.g. https://images.example.com or https://pub-xxxx.r2.dev
+    STORAGE_DRIVER: z.enum(["cloudinary", "local"]).default("local"),
+    // Cloudinary → Settings → API Keys → "API environment variable": cloudinary://<key>:<secret>@<cloud name>
+    CLOUDINARY_URL: z.string().regex(/^cloudinary:\/\/[^:]+:[^@]+@[^/]+$/, "must look like cloudinary://<api key>:<api secret>@<cloud name>").optional(),
+    CLOUDINARY_FOLDER: z.string().default("autoinnovates"), // every upload goes under this folder
     LOCAL_UPLOAD_DIR: z.string().default("uploads"),
     PUBLIC_API_URL: z.url().optional(), // used to build local-storage URLs in dev
     UPLOAD_MAX_MB: z.coerce.number().positive().max(25).default(10),
@@ -75,18 +73,18 @@ const schema = z
         .forEach((k) => ctx.addIssue({ code: "custom", path: [k], message: `required when ${why}` }));
 
     if (e.MAIL_DRIVER === "smtp") need(["SMTP_HOST", "SMTP_USER", "SMTP_PASS"], "MAIL_DRIVER=smtp");
-    if (e.STORAGE_DRIVER === "r2")
-      need(["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL"], "STORAGE_DRIVER=r2");
+    if (e.STORAGE_DRIVER === "cloudinary") need(["CLOUDINARY_URL"], "STORAGE_DRIVER=cloudinary");
     if (!!e.STRIPE_SECRET_KEY !== !!e.STRIPE_WEBHOOK_SECRET) {
       ctx.addIssue({ code: "custom", path: ["STRIPE_WEBHOOK_SECRET"], message: "set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET together" });
     }
     if (e.NODE_ENV === "production") {
       if (e.MAIL_DRIVER !== "smtp") ctx.addIssue({ code: "custom", path: ["MAIL_DRIVER"], message: "must be smtp in production" });
-      if (e.STORAGE_DRIVER !== "r2") ctx.addIssue({ code: "custom", path: ["STORAGE_DRIVER"], message: "must be r2 in production (Render disk is not persistent)" });
+      if (e.STORAGE_DRIVER !== "cloudinary") ctx.addIssue({ code: "custom", path: ["STORAGE_DRIVER"], message: "must be cloudinary in production (Render disk is not persistent)" });
     }
   });
 
-const parsed = schema.safeParse(process.env);
+// A blank value counts as unset, so an optional setting left empty in a dashboard doesn't fail validation.
+const parsed = schema.safeParse(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v?.trim() !== "")));
 
 if (!parsed.success) {
   const lines = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`);

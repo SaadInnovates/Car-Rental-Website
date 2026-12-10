@@ -70,7 +70,7 @@ export function createApp() {
     next();
   });
 
-  // Dev-only image hosting. In production images are served by Cloudflare R2, never by the API.
+  // Dev-only image hosting. In production images are served by Cloudinary, never by the API.
   if (storage.driver === "local") {
     app.use(
       "/uploads",

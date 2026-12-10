@@ -15,7 +15,7 @@ export const MAX_PHOTO_MB = 25;
 export const DEFAULT_CAR_IMAGE = "/images/default-car.jfif";
 export const DEFAULT_AVATAR = "/images/default-avatar.svg";
 
-/** The API returns absolute image URLs (Cloudflare R2). Falls back when there is none. */
+/** The API returns absolute image URLs (Cloudinary). Falls back when there is none. */
 export const imageOr = (url, fallback = DEFAULT_CAR_IMAGE) => url || fallback;
 
 /** Use as onError on <img> to swap a broken image for a fallback exactly once. */

@@ -52,16 +52,8 @@ services:
       - key: SUPPORT_INBOX
         sync: false
       - key: STORAGE_DRIVER
-        value: r2
-      - key: R2_ACCOUNT_ID
-        sync: false
-      - key: R2_ACCESS_KEY_ID
-        sync: false
-      - key: R2_SECRET_ACCESS_KEY
-        sync: false
-      - key: R2_BUCKET
-        value: autoinnovates-images
-      - key: R2_PUBLIC_URL
+        value: cloudinary
+      - key: CLOUDINARY_URL # Cloudinary → Settings → API Keys → API environment variable (cloudinary://key:secret@cloud)
         sync: false
       - key: CURRENCY
         value: usd

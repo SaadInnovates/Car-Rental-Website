@@ -5,7 +5,7 @@ Renters find and book cars listed by local hosts; hosts manage listings, availab
 - **Client**: React 19 + Vite SPA → deployed on **Vercel**
 - **API**: Node 22 + Express 5 + Drizzle ORM → deployed on **Render**
 - **Database**: PostgreSQL on **Supabase**
-- **Images**: **Cloudflare R2**
+- **Images**: **Cloudinary**
 - **Optional**: Redis (cache + shared rate limits), Stripe Checkout (card payments), Sentry (error tracking)
 
 How the code is organized and why: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -68,10 +68,9 @@ Do these in order; each step needs a value from the previous one.
 4. Apply the schema from your machine: `DATABASE_URL='<pooler uri>' npm run db:migrate` in `Server/`.
 5. Create the first admin the same way: `DATABASE_URL='<pooler uri>' ADMIN_PASSWORD='…' npm run db:seed:admin -- you@domain.com "Your Name"`.
 
-### 2. Cloudflare R2 (images)
-1. **R2 → Create bucket** `autoinnovates-images`.
-2. Bucket **Settings → Public access**: connect a custom domain (recommended, cached by Cloudflare's CDN) or enable the `r2.dev` URL for testing. That URL is `R2_PUBLIC_URL`.
-3. **R2 → Manage API tokens → Create**: *Object Read & Write*, scoped to this bucket. Note the Access Key ID, Secret and your Account ID.
+### 2. Cloudinary (images)
+1. Sign up at cloudinary.com (the free plan needs no card).
+2. **Settings → API Keys**: copy the **API environment variable** (`cloudinary://<api key>:<api secret>@<cloud name>`) with the real secret in place of the stars. That is `CLOUDINARY_URL`. Uploads go under the `autoinnovates/` folder.
 
 ### 3. Redis (optional now, required before a second API instance)
 Create a free **Upstash** Redis database (or a Render Key Value instance in the same region) and copy its URL (`rediss://…` for Upstash). That is `REDIS_URL`. Without it, cache and rate limits live in one instance's memory, which is fine until you scale out.
@@ -83,7 +82,7 @@ Create a free **Upstash** Redis database (or a Render Key Value instance in the 
 
 ### 5. Render (API)
 1. **New → Blueprint** → select this repo. It reads [`render.yaml`](render.yaml).
-2. Fill in the secret values it asks for: `DATABASE_URL`, `CLIENT_URL` (your Vercel URL, you can update it after step 6), SMTP settings, `SUPPORT_INBOX`, the R2 keys, and optionally `REDIS_URL`, the Stripe keys and `SENTRY_DSN`. `JWT_SECRET` is generated for you.
+2. Fill in the secret values it asks for: `DATABASE_URL`, `CLIENT_URL` (your Vercel URL, you can update it after step 6), SMTP settings, `SUPPORT_INBOX`, `CLOUDINARY_URL`, and optionally `REDIS_URL`, the Stripe keys and `SENTRY_DSN`. `JWT_SECRET` is generated for you.
 3. Deploy. Migrations run before each release (`preDeployCommand`, paid plans; on the free plan run `npm run db:migrate` yourself first); `GET /api/v1/health` must return `{"status":"ok"}`.
 
 SMTP: any provider works (Resend, Postmark, Brevo, Gmail with an app password, …). Use a sender domain with SPF/DKIM set up or mail will land in spam.
@@ -97,7 +96,7 @@ SMTP: any provider works (Resend, Postmark, Brevo, Gmail with an app password, �
 - The API is stateless: add Render instances freely once `REDIS_URL` is set (shared cache and rate limits). Keep `instances × DB_POOL_MAX` below the Supabase pooler's connection limit.
 - Public car pages are cached in Redis and sent with CDN-friendly `Cache-Control` headers; see the Caching section of `docs/ARCHITECTURE.md`.
 - Background housekeeping runs inside the API on one instance at a time (Postgres advisory lock); no cron service needed.
-- Images are served by Cloudflare's CDN and never pass through the API.
+- Images are served by Cloudinary's CDN and never pass through the API.
 
 ## License
 

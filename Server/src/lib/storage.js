@@ -1,35 +1,34 @@
-// Object storage behind one interface: Cloudflare R2 in production, local disk in development.
+// Image storage behind one interface: Cloudinary in production, local disk in development.
 // The DB stores object keys (e.g. "cars/12/8f3c….webp"); publicUrl() turns a key into a URL.
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { v2 as cloudinary } from "cloudinary";
 import { env } from "../config/env.js";
 import { logger } from "./logger.js";
 
-function r2Driver() {
-  const client = new S3Client({
-    region: "auto",
-    endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY },
-  });
-  const base = env.R2_PUBLIC_URL.replace(/\/+$/, "");
+/**
+ * Cloudinary: a key "cars/12/abc.webp" is stored as public_id "<folder>/cars/12/abc" and served
+ * from res.cloudinary.com/<cloud>/image/upload/<folder>/cars/12/abc.webp (Cloudinary's CDN).
+ * Images arrive already resized and encoded as WebP (lib/images.js), so nothing is transformed here.
+ */
+export function cloudinaryDriver(url, folder, sdk = cloudinary) {
+  const { hostname: cloud, username, password } = new URL(url);
+  sdk.config({ cloud_name: cloud, api_key: decodeURIComponent(username), api_secret: decodeURIComponent(password), secure: true });
+  const prefix = folder.replace(/^\/+|\/+$/g, "");
+  const publicId = (key) => `${prefix}/${key.replace(/\.[a-z0-9]+$/i, "")}`;
   return {
-    async put(key, body, contentType) {
-      await client.send(
-        new PutObjectCommand({
-          Bucket: env.R2_BUCKET,
-          Key: key,
-          Body: body,
-          ContentType: contentType,
-          CacheControl: "public, max-age=31536000, immutable", // keys are unique, never overwritten
-        })
-      );
+    put(key, body) {
+      return new Promise((resolve, reject) => {
+        sdk.uploader
+          .upload_stream({ public_id: publicId(key), resource_type: "image", overwrite: false }, (err, res) => (err ? reject(err) : resolve(res)))
+          .end(body);
+      });
     },
     async remove(key) {
-      await client.send(new DeleteObjectCommand({ Bucket: env.R2_BUCKET, Key: key }));
+      await sdk.uploader.destroy(publicId(key), { resource_type: "image", invalidate: true });
     },
-    publicUrl: (key) => `${base}/${key}`,
+    publicUrl: (key) => `https://res.cloudinary.com/${cloud}/image/upload/${prefix}/${key}`,
   };
 }
 
@@ -54,7 +53,7 @@ function localDriver() {
   };
 }
 
-const driver = env.STORAGE_DRIVER === "r2" ? r2Driver() : localDriver();
+const driver = env.STORAGE_DRIVER === "cloudinary" ? cloudinaryDriver(env.CLOUDINARY_URL, env.CLOUDINARY_FOLDER) : localDriver();
 
 export const storage = {
   driver: env.STORAGE_DRIVER,
