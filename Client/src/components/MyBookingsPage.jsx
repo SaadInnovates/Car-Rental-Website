@@ -6,6 +6,7 @@ import Alert from "./ui/Alert";
 import Button from "./ui/Button";
 import Chip from "./ui/Chip";
 import { textLink } from "./ui/styles";
+import { BOOKING_STATUS } from "../utils/bookings";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -17,14 +18,6 @@ const FILTERS = [
   { key: "expired", label: "Expired" },
 ];
 
-const STATUS = {
-  pending: { label: "Waiting for host", tone: "tw:bg-warning-soft tw:text-warning" },
-  approved: { label: "Confirmed", tone: "tw:bg-success-soft tw:text-success" },
-  completed: { label: "Completed", tone: "tw:bg-surface-alt tw:text-text" },
-  cancelled: { label: "Cancelled", tone: "tw:bg-surface-alt tw:text-text-muted" },
-  rejected: { label: "Declined", tone: "tw:bg-surface-alt tw:text-text-muted" },
-  expired: { label: "Expired", tone: "tw:bg-surface-alt tw:text-text-muted" },
-};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -211,7 +204,7 @@ const MyBookingsPage = () => {
             const canPayCard = unpaid && cardPayments;
             const canPayCash = unpaid && !cashChosen;
             const hasInvoice = ["approved", "completed"].includes(b.status);
-            const status = STATUS[b.status] ?? { label: b.status, tone: "tw:bg-surface-alt tw:text-text" };
+            const status = BOOKING_STATUS[b.status] ?? { label: b.status, tone: "tw:bg-surface-alt tw:text-text" };
             const faded = ["cancelled", "rejected", "expired"].includes(b.status);
 
             return (
