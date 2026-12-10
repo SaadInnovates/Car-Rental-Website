@@ -10,7 +10,7 @@ export default function AuthShell({ title, subtitle, children, footer }) {
   }, [title]);
 
   return (
-    <div className="tw:grid tw:min-h-[calc(100dvh-8rem)] tw:lg:grid-cols-2">
+    <div className="tw:grid tw:min-h-[calc(100dvh-4rem)] tw:lg:grid-cols-2">
       <div className="tw:flex tw:items-start tw:justify-center tw:px-5 tw:py-10 tw:sm:items-center tw:sm:py-16">
         <div className="tw:w-full tw:max-w-sm">
           <h1 className="tw:m-0 tw:text-[1.75rem] tw:leading-tight tw:font-extrabold tw:tracking-tight">{title}</h1>

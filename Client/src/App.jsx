@@ -53,7 +53,8 @@ const App = () => {
       <ScrollToTop />
 
       {/* Application Routes */}
-      <Suspense fallback={<div className="text-center my-5" role="status">Loading…</div>}>
+      <div id="main" tabIndex={-1} className="tw:min-h-[60vh] tw:outline-none">
+      <Suspense fallback={<div className="tw:py-20 tw:text-center tw:text-text-muted" role="status">Loading…</div>}>
       <Routes>
         {/* Home Page */}
         <Route
@@ -197,6 +198,7 @@ const App = () => {
         />
       </Routes>
       </Suspense>
+      </div>
 
       {/* Footer */}
       <Footer />

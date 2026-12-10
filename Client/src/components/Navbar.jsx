@@ -1,241 +1,300 @@
-import React, { useState, useRef, useEffect, useContext } from "react";
-import "../styles/Navbar.css";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { DEFAULT_AVATAR, fallbackImage, imageOr } from "../config";
 import { AuthContext } from "../context/AuthContext";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import Button from "./ui/Button";
+
+const AUTH_PAGES = /^\/(login|signup|forgot-password|reset-password|verify-email)/;
+
+/** The links every visitor sees; the hosting one depends on the role. */
+function mainLinks(user) {
+  const hosting =
+    user && user.role !== "user" ? { to: "/host/dashboard", label: "Hosting" } : { to: "/become-host", label: "Become a host" };
+  return [{ to: "/cars", label: "Browse cars" }, { to: "/how-it-works", label: "How it works" }, hosting];
+}
+
+/** Account links for a signed-in user. */
+function accountLinks(user) {
+  return [
+    { to: "/my-bookings", label: "Your trips", icon: "bi-calendar2-week" },
+    user.role !== "user" && {
+      to: "/host/dashboard",
+      label: "Hosting",
+      icon: "bi-car-front",
+    },
+    user.role === "admin" && {
+      to: "/admin/dashboard",
+      label: "Admin",
+      icon: "bi-shield-check",
+    },
+    { to: "/support", label: "Help", icon: "bi-life-preserver" },
+    { to: "/profile", label: "Account", icon: "bi-person" },
+  ].filter(Boolean);
+}
+
+/** Closes a popup on outside click and on Escape (returning focus to its button). */
+function useDismiss(open, setOpen, rootRef, buttonRef, extraRef) {
+  useEffect(() => {
+    if (!open) return;
+    const inside = (el) => rootRef.current?.contains(el) || extraRef?.current?.contains(el);
+    const onDown = (e) => !inside(e.target) && setOpen(false);
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, setOpen, rootRef, buttonRef, extraRef]);
+}
+
+const menuItem =
+  "tw:flex tw:w-full tw:items-center tw:gap-3 tw:rounded-md tw:border-0 tw:bg-transparent tw:px-3 tw:py-2.5 tw:text-left tw:text-[0.9375rem] tw:font-medium tw:text-text tw:no-underline tw:hover:bg-surface-alt tw:hover:text-text";
+
+function AccountMenu({ user, onSignOut, overFilm }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  const button = useRef(null);
+  const menuId = useId();
+  useDismiss(open, setOpen, root, button);
+
+  return (
+    <div className="tw:relative" ref={root}>
+      <button
+        ref={button}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`Account menu for ${user.name}`}
+        className={`tw:flex tw:items-center tw:gap-2 tw:rounded-pill tw:border tw:py-1 tw:pr-1 tw:pl-3 tw:transition-colors tw:duration-150 ${
+          overFilm
+            ? "tw:border-on-inverse/40 tw:bg-inverse/35 tw:text-on-inverse tw:hover:bg-inverse/55"
+            : "tw:border-border-strong tw:bg-surface tw:text-text tw:hover:border-text"
+        }`}
+      >
+        <i className="bi bi-list tw:text-lg" aria-hidden="true" />
+        <img
+          src={imageOr(user.profile_image, DEFAULT_AVATAR)}
+          onError={fallbackImage(DEFAULT_AVATAR)}
+          alt=""
+          className="tw:size-8 tw:rounded-pill tw:bg-surface-alt tw:object-cover"
+        />
+      </button>
+      {open && (
+        <div
+          id={menuId}
+          className="tw:absolute tw:top-full tw:right-0 tw:z-(--tw-z-dropdown) tw:mt-2 tw:w-64 tw:rounded-lg tw:border tw:border-border tw:bg-surface tw:p-2 tw:shadow-lg"
+        >
+          <div className="tw:px-3 tw:pt-2 tw:pb-3">
+            <p className="tw:m-0 tw:truncate tw:font-semibold">{user.name}</p>
+            <p className="tw:m-0 tw:truncate tw:text-sm tw:text-text-muted">{user.email}</p>
+          </div>
+          <div className="tw:border-t tw:border-border tw:pt-2">
+            {accountLinks(user).map((l) => (
+              <Link key={l.to} to={l.to} className={menuItem} onClick={() => setOpen(false)}>
+                <i className={`bi ${l.icon} tw:text-text-muted`} aria-hidden="true" />
+                {l.label}
+              </Link>
+            ))}
+          </div>
+          <div className="tw:mt-2 tw:border-t tw:border-border tw:pt-2">
+            <button type="button" className={menuItem} onClick={onSignOut}>
+              <i className="bi bi-box-arrow-right tw:text-text-muted" aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Phones: one button opening a full-width panel with every link. */
+function MobileMenu({ user, onSignOut, overFilm }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  const button = useRef(null);
+  const panelId = useId();
+  const panel = useRef(null);
+  useDismiss(open, setOpen, root, button, panel);
+
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  const close = () => setOpen(false);
+  const links = [...mainLinks(user), ...(user ? accountLinks(user).filter((a) => !mainLinks(user).some((m) => m.to === a.to)) : [])];
+
+  return (
+    <div ref={root}>
+      <button
+        ref={button}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={open ? "Close menu" : "Open menu"}
+        className={`tw:flex tw:size-11 tw:items-center tw:justify-center tw:rounded-pill tw:border tw:text-xl tw:transition-colors tw:duration-150 ${
+          overFilm && !open
+            ? "tw:border-on-inverse/40 tw:bg-inverse/35 tw:text-on-inverse"
+            : "tw:border-border-strong tw:bg-surface tw:text-text"
+        }`}
+      >
+        <i className={`bi ${open ? "bi-x-lg" : "bi-list"}`} aria-hidden="true" />
+      </button>
+      {open &&
+        // Portalled: the header's backdrop blur would otherwise trap this fixed panel inside the header box.
+        createPortal(
+          <div
+            id={panelId}
+            ref={panel}
+            className="tw:fixed tw:inset-x-0 tw:top-16 tw:bottom-0 tw:z-(--tw-z-dropdown) tw:overflow-y-auto tw:bg-bg tw:px-5 tw:pt-4 tw:pb-10"
+          >
+            {user && (
+              <div className="tw:mb-4 tw:flex tw:items-center tw:gap-3 tw:border-b tw:border-border tw:pb-4">
+                <img
+                  src={imageOr(user.profile_image, DEFAULT_AVATAR)}
+                  onError={fallbackImage(DEFAULT_AVATAR)}
+                  alt=""
+                  className="tw:size-11 tw:rounded-pill tw:object-cover"
+                />
+                <div className="tw:min-w-0">
+                  <p className="tw:m-0 tw:truncate tw:font-semibold">{user.name}</p>
+                  <p className="tw:m-0 tw:truncate tw:text-sm tw:text-text-muted">{user.email}</p>
+                </div>
+              </div>
+            )}
+            <nav aria-label="Menu">
+              {links.map((l) => (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  onClick={close}
+                  className="tw:block tw:border-b tw:border-border tw:py-4 tw:text-lg tw:font-semibold tw:text-text tw:no-underline"
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="tw:mt-8 tw:space-y-3">
+              {user ? (
+                <Button variant="secondary" size="lg" block onClick={onSignOut}>
+                  Sign out
+                </Button>
+              ) : (
+                <>
+                  <Button to="/signup" size="lg" block onClick={close}>
+                    Sign up
+                  </Button>
+                  <Button to="/login" variant="secondary" size="lg" block onClick={close}>
+                    Sign in
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
 
 const Navbar = () => {
   const location = useLocation();
-  const isHome = location.pathname === "/";
-
-  const { user, logout } = useContext(AuthContext);
-  const [open, setOpen] = useState(false);
-  const dropdownRef = useRef(null);
   const navigate = useNavigate();
+  const { user, logout } = useContext(AuthContext);
+  const isHome = location.pathname === "/";
+  const [overFilm, setOverFilm] = useState(false);
 
-  // Close dropdown when clicking outside
+  // On the home page the film owns the first screens; HomeFilm toggles body.film-live while it's on screen.
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    if (!isHome) return;
+    const read = () => setOverFilm(document.body.classList.contains("film-live"));
+    read();
+    const obs = new MutationObserver(read);
+    obs.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => obs.disconnect();
+  }, [isHome]);
+  const film = isHome && overFilm;
 
-  const handleLogout = () => {
-    logout();
-    setOpen(false);
-    navigate("/login");
+  const signOut = async () => {
+    await logout();
+    navigate("/", { replace: true });
   };
 
+  const linkClass = ({ isActive }) =>
+    `tw:rounded-pill tw:px-3.5 tw:py-2 tw:text-[0.9375rem] tw:font-semibold tw:no-underline tw:transition-colors tw:duration-150 ${
+      film
+        ? "tw:text-on-inverse tw:hover:bg-on-inverse/10 tw:hover:text-on-inverse"
+        : `tw:text-text tw:hover:bg-surface-alt tw:hover:text-text ${isActive ? "tw:bg-surface-alt" : ""}`
+    }`;
+
   return (
-    <>
-      {/* Top Banner (not on the home page, where the film starts at the very top) */}
-      {!isHome && (
-        <div className="top-banner">
-          <Link to="/cars">
-            Introducing flexible and affordable monthly rentals
-          </Link>
-        </div>
-      )}
+    <header
+      className={`tw:top-0 tw:z-(--tw-z-nav) tw:h-16 tw:border-b tw:transition-colors tw:duration-200 ${
+        isHome ? "tw:fixed tw:inset-x-0" : "tw:sticky"
+      } ${film ? "tw:border-transparent tw:bg-linear-to-b tw:bg-origin-border tw:from-inverse/70 tw:to-transparent" : "tw:border-border tw:bg-bg/90 tw:backdrop-blur-md"}`}
+    >
+      <a
+        href="#main"
+        className="tw:sr-only tw:focus:not-sr-only tw:focus:absolute tw:focus:top-3 tw:focus:left-3 tw:focus:z-(--tw-z-toast) tw:focus:rounded-pill tw:focus:bg-surface tw:focus:px-4 tw:focus:py-2 tw:focus:text-text tw:focus:shadow-md"
+      >
+        Skip to content
+      </a>
+      <div className="tw:mx-auto tw:flex tw:h-full tw:max-w-7xl tw:items-center tw:justify-between tw:gap-4 tw:px-5 tw:md:px-8">
+        <Link
+          to="/"
+          className={`tw:text-xl tw:font-extrabold tw:tracking-tight tw:no-underline ${film ? "tw:text-on-inverse tw:hover:text-on-inverse" : "tw:text-text tw:hover:text-text"}`}
+        >
+          AUTOINNOVATES
+        </Link>
 
-      {/* Main Navigation */}
-      <nav className={`navbar navbar-light main-navbar${isHome ? " main-navbar--home" : ""}`}>
-        <div className="container-fluid px-4">
-          {/* Logo */}
-          <Link className="navbar-brand" to="/">
-            <div className="turo-logo">AUTOINNOVATES</div>
-          </Link>
+        <nav aria-label="Main" className="tw:hidden tw:items-center tw:gap-1 tw:md:flex">
+          {mainLinks(user).map((l) => (
+            <NavLink key={l.to} to={l.to} className={linkClass}>
+              {l.label}
+            </NavLink>
+          ))}
+        </nav>
 
-          {/* Right side buttons */}
-          <div className="d-flex align-items-center gap-3">
-            <Link
-              to="/how-it-works"
-              className="btn why-choose-btn"
-              onClick={() => setOpen(false)}
-            >
-              Why choose AUTOINNOVATES
-            </Link>
-
-            {/* Dropdown */}
-            <div className="dropdown" ref={dropdownRef}>
-              <button
-                className="icon-button d-flex align-items-center gap-2"
-                onClick={() => setOpen((prev) => !prev)}
-                aria-expanded={open}
+        <div className="tw:hidden tw:items-center tw:gap-2 tw:md:flex">
+          {user ? (
+            <AccountMenu user={user} onSignOut={signOut} overFilm={film} />
+          ) : (
+            <>
+              <Link
+                to="/login"
+                state={AUTH_PAGES.test(location.pathname) ? location.state : { from: location.pathname }}
+                className={linkClass({ isActive: false })}
               >
-                <i className="bi bi-list menu-icon"></i>
-                <i className="bi bi-person-circle user-icon"></i>
-              </button>
-
-              {open && (
-                <ul
-                  className="dropdown-menu dropdown-menu-end show shadow"
-                  style={{ minWidth: "240px" }}
-                >
-                  {/* ================= AUTH SECTION ================= */}
-                  {!user ? (
-                    <>
-                      <li>
-                        <Link
-                          className="dropdown-item py-2"
-                          to="/login"
-                          onClick={() => setOpen(false)}
-                        >
-                          Log in
-                        </Link>
-                      </li>
-                      <li>
-                        <Link
-                          className="dropdown-item py-2"
-                          to="/signup"
-                          onClick={() => setOpen(false)}
-                        >
-                          Sign up
-                        </Link>
-                      </li>
-                    </>
-                  ) : (
-                    <>
-                      <li>
-                        <Link
-                          className="dropdown-item py-2"
-                          to="/profile"
-                          onClick={() => setOpen(false)}
-                        >
-                          <i className="bi bi-person me-2"></i>
-                          User Profile
-                        </Link>
-                      </li>
-
-                      {user?.role === "admin" && (
-                        <li>
-                          <Link
-                            className="dropdown-item py-2"
-                            to="/admin/dashboard"
-                            onClick={() => setOpen(false)}
-                          >
-                            <i className="bi bi-shield-lock me-2"></i>
-                            Admin Dashboard
-                          </Link>
-                        </li>
-                      )}
-
-                      <li>
-                        <Link
-                          className="dropdown-item py-2"
-                          to="/my-bookings"
-                          onClick={() => setOpen(false)}
-                        >
-                          <i className="bi bi-calendar-check me-2"></i>
-                          My Bookings
-                        </Link>
-                      </li>
-
-                      <li>
-                        <Link
-                          className="dropdown-item py-2"
-                          to="/support/new"
-                          state={{ from: location.pathname }}
-                          onClick={() => setOpen(false)}
-                        >
-                          <i className="bi bi-headset me-2"></i>
-                          Support
-                        </Link>
-                      </li>
-
-                      <li>
-                        <button
-                          className="dropdown-item py-2 text-danger"
-                          onClick={handleLogout}
-                        >
-                          <i className="bi bi-box-arrow-right me-2"></i>
-                          Logout
-                        </button>
-                      </li>
-                    </>
-                  )}
-
-                  <li>
-                    <hr className="dropdown-divider my-2" />
-                  </li>
-
-                  {/* ================= STATIC LINKS ================= */}
-
-                  <li>
-                    <Link
-                      className="dropdown-item py-2"
-                      to="/"
-                      onClick={() => setOpen(false)}
-                    >
-                      <i className="bi bi-house-door me-2"></i>
-                      Home
-                    </Link>
-                  </li>
-                  <li>
-                    {user?.role === "host" || user?.role === "admin" ? (
-                      <Link
-                        className="dropdown-item py-2"
-                        to="/host/dashboard"
-                        onClick={() => setOpen(false)}
-                      >
-                        <i className="bi bi-speedometer me-2"></i>
-                        Host Dashboard
-                      </Link>
-                    ) : (
-                      <Link
-                        className="dropdown-item py-2"
-                        to="/become-host"
-                        onClick={() => setOpen(false)}
-                      >
-                        <i className="bi bi-car me-2"></i>
-                        Become a Host
-                      </Link>
-                    )}
-                  </li>
-
-                  <li>
-                    <hr className="dropdown-divider my-2" />
-                  </li>
-
-                  <li>
-                    <Link
-                      className="dropdown-item py-2"
-                      to="/how-it-works"
-                      onClick={() => setOpen(false)}
-                    >
-                      <i className="bi bi-award me-2"></i>
-                      Why choose AUTOINNOVATES
-                    </Link>
-                  </li>
-
-                  <li>
-                    <Link
-                      className="dropdown-item py-2"
-                      to="/cars"
-                      onClick={() => setOpen(false)}
-                    >
-                      <i className="bi bi-car-front me-2"></i>
-                      Browse Cars
-                    </Link>
-                  </li>
-
-                  <Link
-                    className="dropdown-item py-2"
-                    to="/support"
-                    onClick={() => setOpen(false)}
-                  >
-                    <i className="bi bi-headset me-2"></i> View Your Support
-                    Tickets
-                  </Link>
-                </ul>
-              )}
-            </div>
-          </div>
+                Sign in
+              </Link>
+              <Button to="/signup" size="sm">
+                Sign up
+              </Button>
+            </>
+          )}
         </div>
-      </nav>
-    </>
+
+        <div className="tw:md:hidden">
+          <MobileMenu key={location.pathname} user={user} onSignOut={signOut} overFilm={film} />
+        </div>
+      </div>
+    </header>
   );
 };
 
