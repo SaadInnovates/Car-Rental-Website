@@ -1,555 +1,431 @@
-import React, {
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-  useMemo,
-} from "react";
-import {
-  FaSearch,
-  FaStar,
-  FaChevronLeft,
-  FaChevronRight,
-  FaCar,
-  FaMapMarkerAlt,
-  FaFilter,
-  FaCalendarAlt,
-  FaGasPump,
-  FaUserFriends,
-  FaCog,
-} from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
-import "../styles/Cars.css";
+import { useEffect, useId, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { FaSearch } from "react-icons/fa";
 import { carsApi } from "../api";
+import Button from "./ui/Button";
+import CarCard from "./ui/CarCard";
+import Sheet from "./ui/Sheet";
 
-const INITIAL_FILTERS = {
-  city: "",
-  brand: [],
-  car_type: "",
-  minPrice: "",
-  maxPrice: "",
-  sort: "",
-  startDate: "",
-  endDate: "",
-};
-
-const carTypes = [
-  "SUV",
-  "Sedan",
-  "Coupe",
-  "Convertible",
-  "Luxury",
-  "Sports",
-  "Electric",
-  "Van",
-  "Truck",
+const LIMIT = 20;
+const SORTS = [
+  ["newest", "Newest"],
+  ["price_asc", "Price: low to high"],
+  ["price_desc", "Price: high to low"],
+  ["rating", "Top rated"],
 ];
 
-const popularBrands = [
-  "Tesla",
-  "BMW",
-  "Mercedes",
-  "Audi",
-  "Toyota",
-  "Honda",
-  "Ford",
-  "Porsche",
-  "Chevrolet",
-  "Nissan",
-];
+/** The search lives in the URL (/cars?city=Lahore&start=…), so back, refresh and shared links keep it. */
+function readQuery(params) {
+  return {
+    city: params.get("city") ?? "",
+    start: params.get("start") ?? "",
+    end: params.get("end") ?? "",
+    type: params.get("type") ?? "",
+    brands: (params.get("brand") ?? "").split(",").filter(Boolean),
+    min: params.get("min") ?? "",
+    max: params.get("max") ?? "",
+    sort: params.get("sort") ?? "newest",
+  };
+}
 
-const Cars = () => {
-  const navigate = useNavigate();
-  const luxuryScrollRef = useRef(null);
-
-  const [cars, setCars] = useState([]);
-  const [meta, setMeta] = useState(null);
-  const [error, setError] = useState("");
-  const [filters, setFilters] = useState(INITIAL_FILTERS); // what the form shows
-  const [applied, setApplied] = useState(INITIAL_FILTERS); // what was last searched
-  const [brandOptions, setBrandOptions] = useState(popularBrands);
-  const [loading, setLoading] = useState(true);
-  const [showFilters, setShowFilters] = useState(false);
-
-  // Pagination
-  const [page, setPage] = useState(1);
-  const limit = 20;
-
-  // Price formatter memoized
-  const priceFormatter = useMemo(
-    () =>
-      new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-      }),
-    []
-  );
-
-  // ========== API Calls ==========
-  // Searches when the user presses Search (applied changes) or loads the next page.
-  useEffect(() => {
-    let cancelled = false;
-    carsApi
-      .search(toParams(applied, page, limit))
-      .then((res) => {
-        if (cancelled) return;
-        setCars((prev) => (page === 1 ? res.data : [...prev, ...res.data]));
-        setMeta(res.meta);
-      })
-      .catch((err) => !cancelled && setError(err.message))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [applied, page]);
-
-  // Brand chips come from the cars actually listed.
-  useEffect(() => {
-    carsApi
-      .filters()
-      .then((f) => f.brands?.length && setBrandOptions(f.brands))
-      .catch(() => {});
-  }, []);
-
-  // ========== Handlers ==========
-  const handleChange = useCallback((e) => {
-    const { name, value } = e.target;
-    setFilters((prev) => ({ ...prev, [name]: value }));
-  }, []);
-
-  const toggleBrand = useCallback((brand) => {
-    setFilters((prev) => {
-      const newBrands = prev.brand.includes(brand)
-        ? prev.brand.filter((b) => b !== brand)
-        : [...prev.brand, brand];
-      return { ...prev, brand: newBrands };
-    });
-  }, []);
-
-  const handleSearch = useCallback(() => {
-    if (filters.startDate && filters.endDate && filters.endDate < filters.startDate) {
-      setError("The return date must be on or after the pick-up date.");
-      return;
-    }
-    setLoading(true);
-    setError("");
-    setPage(1);
-    setApplied({ ...filters });
-  }, [filters]);
-
-  const handleReset = useCallback(() => {
-    setFilters(INITIAL_FILTERS);
-    setLoading(true);
-    setApplied(INITIAL_FILTERS);
-    setPage(1);
-  }, []);
-
-  // Rental length for the searched dates, used to show trip totals.
-  const tripDays = useMemo(() => {
-    if (!applied.startDate || !applied.endDate) return 0;
-    return Math.round((Date.parse(applied.endDate) - Date.parse(applied.startDate)) / 86400000) + 1;
-  }, [applied.startDate, applied.endDate]);
-
-  const scroll = useCallback((ref, direction) => {
-    if (!ref.current) return;
-    const amount = direction === "left" ? -400 : 400;
-    ref.current.scrollBy({ left: amount, behavior: "smooth" });
-  }, []);
-
-
-  // ========== Image Helper ==========
-  const getImageUrl = useCallback((car) => car.image_url || null, []);
-
-  const formatPrice = useCallback(
-    (price) => priceFormatter.format(price || 0),
-    [priceFormatter]
-  );
-
-  // ========== Render Car Card ==========
-  const renderCarCard = useCallback(
-    (car, showFeatures = false, index) => {
-      const imageUrl = getImageUrl(car);
-      const rating = Number(car.rating) || 0;
-      const reviewCount = Number(car.review_count) || 0;
-
-      return (
-        <div
-          className="car-card clickable"
-          key={`${car.id}-${index}`}
-          onClick={() => navigate(`/cars/${car.id}`)}
-        >
-          <div className="car-card-header">
-            <div className="car-tags">
-              {car.car_type === "Luxury" && (
-                <span className="tag luxury">
-                  Luxury
-                </span>
-              )}
-              {car.is_delivery_available && (
-                <span className="tag delivery">
-                  Delivery
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="car-image-container">
-            {imageUrl ? (
-              <img
-                src={imageUrl}
-                loading="lazy"
-                alt={`${car.brand} ${car.model}`}
-                className="car-image"
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src =
-                    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200' viewBox='0 0 300 200'%3E%3Crect width='300' height='200' fill='%23f0f0f0'/%3E%3Ctext x='50%25' y='50%25' font-family='Arial' font-size='14' text-anchor='middle' dy='.3em' fill='%23666'%3ENo Image%3C/text%3E%3C/svg%3E";
-                  e.target.className = "car-image fallback";
-                }}
-              />
-            ) : (
-              <div className="no-image-placeholder">
-                <FaCar className="no-image-icon" />
-                <p>No image available</p>
-              </div>
-            )}
-          </div>
-
-          <div className="car-card-content">
-            <div className="car-title">
-              <h3>
-                {car.brand} {car.model}
-              </h3>
-              {reviewCount > 0 ? (
-                <div className="car-rating">
-                  <FaStar className="star-icon" />
-                  <span
-                    style={{
-                      color: rating >= 4.5 ? "green" : "orange",
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {rating.toFixed(1)}
-                  </span>
-                  <span className="review-count">({reviewCount})</span>
-                </div>
-              ) : (
-                <div className="car-rating">
-                  <span className="review-count">New</span>
-                </div>
-              )}
-            </div>
-
-            <p className="car-location">
-              <FaMapMarkerAlt /> {car.city}
-            </p>
-
-            {showFeatures && (car.seats || car.transmission || car.fuel_type) && (
-              <div className="car-features">
-                {car.seats && (
-                  <div className="feature">
-                    <FaUserFriends />
-                    <span>{car.seats} seats</span>
-                  </div>
-                )}
-                {car.transmission && (
-                  <div className="feature">
-                    <FaCog />
-                    <span>{car.transmission}</span>
-                  </div>
-                )}
-                {car.fuel_type && (
-                  <div className="feature">
-                    <FaGasPump />
-                    <span>{car.fuel_type}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="car-price">
-              <div className="price-per-day">
-                <span className="price">{formatPrice(car.price_per_day)}</span>
-                <span className="price-label">/ day</span>
-              </div>
-              {tripDays > 0 && (
-                <span className="total-price">
-                  {tripDays} day{tripDays === 1 ? "" : "s"}: {formatPrice(car.price_per_day * tripDays)}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    },
-    [getImageUrl, navigate, formatPrice, tripDays]
-  );
-
-  // ========== Derived Lists ==========
-  const luxuryCars = useMemo(
-    () => cars.filter((c) => c.car_type === "Luxury"),
-    [cars]
-  );
-  const otherCars = useMemo(
-    () => cars.filter((c) => c.car_type !== "Luxury"),
-    [cars]
-  );
-
-  // ========== Render ==========
-  return (
-    <div className="cars-container">
-      {/* Hero Section */}
-      <div className="cars-hero">
-        <div className="hero-overlay">
-          <div className="hero-content">
-            <h1>Find the perfect car to rent</h1>
-            <p>Choose from thousands of cars for any occasion</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Search Bar */}
-      <div className="search-container">
-        <div className="turo-search-bar">
-          <div className="search-input-group">
-            <FaMapMarkerAlt className="search-icon" />
-            <input
-              name="city"
-              placeholder="Where are you from?"
-              value={filters.city}
-              onChange={handleChange}
-              className="search-input"
-            />
-          </div>
-          <div className="search-divider"></div>
-          <div className="search-input-group">
-            <FaCalendarAlt className="search-icon" />
-            Start:
-            <input
-              type="date"
-              name="startDate"
-              value={filters.startDate}
-              onChange={handleChange}
-              className="search-input"
-            />
-          </div>
-          <div className="search-divider"> </div>
-          <div className="search-input-group">
-            <FaCalendarAlt className="search-icon" />
-            End:
-            <input
-              type="date"
-              name="endDate"
-              value={filters.endDate}
-              onChange={handleChange}
-              className="search-input"
-            />
-          </div>
-          <button className="search-button" onClick={handleSearch}>
-            <FaSearch className="search-button-icon" /> <span>Search</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Filter Section */}
-      <div className="filter-container">
-        <div className="filter-header">
-          <div
-            className="filter-toggle"
-            onClick={() => setShowFilters(!showFilters)}
-          >
-            <FaFilter /> {showFilters ? "Hide Filters" : "Show Filters"}
-          </div>
-
-          <div className="popular-filters">
-            {brandOptions.slice(0, 8).map((brand) => (
-              <button
-                key={brand}
-                className={`filter-chip ${
-                  filters.brand.includes(brand) ? "active" : ""
-                }`}
-                onClick={() => toggleBrand(brand)}
-              >
-                {brand}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {showFilters && (
-          <div className="advanced-filters">
-            <div className="filters-grid">
-              <div className="filter-section">
-                <h4>Car Type</h4>
-                <div className="filter-chips">
-                  {carTypes.map((type) => (
-                    <button
-                      key={type}
-                      className={`filter-chip ${
-                        filters.car_type === type ? "active" : ""
-                      }`}
-                      onClick={() =>
-                        setFilters((prev) => ({ ...prev, car_type: type }))
-                      }
-                    >
-                      {type}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="filter-section">
-                <h4>Price Range</h4>
-                <div className="price-inputs">
-                  <input
-                    type="number"
-                    name="minPrice"
-                    placeholder="Min $"
-                    value={filters.minPrice}
-                    onChange={handleChange}
-                    min="0"
-                  />
-                  <span className="price-dash">-</span>
-                  <input
-                    type="number"
-                    name="maxPrice"
-                    placeholder="Max $"
-                    value={filters.maxPrice}
-                    onChange={handleChange}
-                    min="0"
-                  />
-                </div>
-              </div>
-
-              <div className="filter-section">
-                <h4>Sort By</h4>
-                <select
-                  name="sort"
-                  value={filters.sort}
-                  onChange={handleChange}
-                  className="sort-select"
-                >
-                  <option value="">Recommended</option>
-                  <option value="price_asc">Price: Low to High</option>
-                  <option value="price_desc">Price: High to Low</option>
-                  <option value="rating">Highest Rated</option>
-                </select>
-              </div>
-
-              <div className="filter-actions">
-                <button className="apply-filters" onClick={handleSearch}>
-                  Apply Filters
-                </button>
-                <button className="reset-filters" onClick={handleReset}>
-                  Reset All
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Luxury Cars */}
-      {luxuryCars.length > 0 && (
-        <div className="section luxury-section">
-          <div className="section-header">
-            <h2>Luxury & Premium</h2>
-            <div className="section-controls">
-              <button
-                className="scroll-btn"
-                onClick={() => scroll(luxuryScrollRef, "left")}
-              >
-                <FaChevronLeft />
-              </button>
-              <button
-                className="scroll-btn"
-                onClick={() => scroll(luxuryScrollRef, "right")}
-              >
-                <FaChevronRight />
-              </button>
-            </div>
-          </div>
-          <div className="cars-grid horizontal-scroll" ref={luxuryScrollRef}>
-            {luxuryCars.map((car, index) => renderCarCard(car, true, index))}
-          </div>
-        </div>
-      )}
-
-      {/* All Cars */}
-      <div className="section all-cars-section">
-        <div className="section-header">
-          <h2>All Available Cars ({meta?.total ?? otherCars.length})</h2>
-          <div className="results-info">
-            {filters.city && (
-              <span className="location-tag">{filters.city}</span>
-            )}
-            {filters.car_type && (
-              <span className="type-tag">{filters.car_type}</span>
-            )}
-            {filters.brand.length > 0 &&
-              filters.brand.map((b) => (
-                <span key={b} className="brand-tag">
-                  {b}
-                </span>
-              ))}
-          </div>
-        </div>
-
-        {error && <div className="alert alert-danger">{error}</div>}
-        {loading && page === 1 ? (
-          <div className="loading-container">
-            <div className="loading-spinner"></div>
-            <p>Finding the perfect cars for you...</p>
-          </div>
-        ) : (
-          <div className="cars-grid all-cars-grid">
-            {otherCars.length > 0 ? (
-              otherCars.map((car, index) => renderCarCard(car, true, index))
-            ) : (
-              <div className="no-results">
-                <FaCar className="no-results-icon" />
-                <h3>No cars found</h3>
-                <p>
-                  Try adjusting your filters or search in a different location
-                </p>
-                <button className="reset-search-btn" onClick={handleReset}>
-                  Reset All Filters
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-        {meta && meta.page < meta.totalPages && (
-          <div className="text-center my-4">
-            <button className="apply-filters" disabled={loading} onClick={() => {
-              setLoading(true);
-              setPage((p) => p + 1);
-            }}>
-              {loading ? "Loading..." : "Load more cars"}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
-/** Form filters → API query params (empty values dropped). */
-function toParams(f, page, limit) {
+/** URL query → API params (empty values dropped). */
+function toApi(q, page) {
   const params = {
     page,
-    limit,
-    city: f.city.trim(),
-    brand: f.brand.join(","),
-    type: f.car_type,
-    minPrice: f.minPrice,
-    maxPrice: f.maxPrice,
-    startDate: f.startDate && f.endDate ? f.startDate : "",
-    endDate: f.startDate && f.endDate ? f.endDate : "",
-    sort: f.sort || "newest",
+    limit: LIMIT,
+    city: q.city.trim(),
+    brand: q.brands.join(","),
+    type: q.type,
+    minPrice: q.min,
+    maxPrice: q.max,
+    startDate: q.start && q.end ? q.start : "",
+    endDate: q.start && q.end ? q.end : "",
+    sort: q.sort,
   };
   return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v != null));
 }
+
+const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in the visitor's time zone
+const shortDate = (iso) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const tripLength = (start, end) =>
+  start && end ? Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1 : 0;
+
+/* ---------- search bar ---------- */
+
+function SearchBar({ query, cities, onSearch }) {
+  const [city, setCity] = useState(query.city);
+  const [start, setStart] = useState(query.start);
+  const [end, setEnd] = useState(query.end);
+  const [error, setError] = useState("");
+  const listId = useId();
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (Boolean(start) !== Boolean(end)) {
+      setError(start ? "Add a return date too." : "Add a pickup date too.");
+      return;
+    }
+    if (start && end < start) {
+      setError("The return date can't be before pickup.");
+      return;
+    }
+    setError("");
+    onSearch({ city: city.trim(), start, end });
+  };
+
+  const seg = "tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:px-5 tw:py-2.5 tw:max-md:px-4 tw:md:py-3";
+  const lab = "tw:text-xs tw:font-bold tw:text-text";
+  const inp =
+    "tw:w-full tw:min-w-0 tw:border-0 tw:bg-transparent tw:p-0 tw:text-[0.9375rem] tw:text-text tw:outline-none tw:placeholder:text-text-muted";
+
+  return (
+    <form onSubmit={submit} role="search" aria-label="Search cars">
+      <div className="tw:flex tw:flex-col tw:rounded-lg tw:border tw:border-border tw:bg-surface tw:shadow-md tw:md:flex-row tw:md:items-center tw:md:rounded-pill tw:md:pr-2">
+        <label className={`${seg} tw:md:flex-[1.4]`}>
+          <span className={lab}>Where</span>
+          <input
+            className={inp}
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="Any city"
+            list={listId}
+            autoComplete="off"
+          />
+          <datalist id={listId}>
+            {cities.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </label>
+        <span className="tw:mx-5 tw:h-px tw:bg-border tw:md:mx-0 tw:md:h-8 tw:md:w-px" aria-hidden="true" />
+        {/* Phones: pickup and return share a row. From md up the wrapper dissolves into the pill. */}
+        <div className="tw:flex tw:items-center tw:md:contents">
+          <label className={seg}>
+            <span className={lab}>Pickup</span>
+            <input type="date" className={inp} value={start} min={today()} onChange={(e) => setStart(e.target.value)} />
+          </label>
+          <span className="tw:h-8 tw:w-px tw:shrink-0 tw:bg-border" aria-hidden="true" />
+          <label className={seg}>
+            <span className={lab}>Return</span>
+            <input type="date" className={inp} value={end} min={start || today()} onChange={(e) => setEnd(e.target.value)} />
+          </label>
+        </div>
+        <div className="tw:p-3 tw:pt-1 tw:md:p-0">
+          <Button type="submit" size="lg" className="tw:w-full tw:md:w-auto tw:md:px-6" aria-label="Search">
+            <FaSearch className="tw:size-4" aria-hidden="true" />
+            <span className="tw:md:sr-only tw:lg:not-sr-only">Search</span>
+          </Button>
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="tw:mt-2 tw:mb-0 tw:px-2 tw:text-sm tw:text-danger">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/* ---------- filters sheet ---------- */
+
+function FiltersSheet({ query, brands, price, onApply, onClose }) {
+  const [min, setMin] = useState(query.min);
+  const [max, setMax] = useState(query.max);
+  const [picked, setPicked] = useState(query.brands);
+  const toggle = (b) => setPicked((p) => (p.includes(b) ? p.filter((x) => x !== b) : [...p, b]));
+  const invalid = min !== "" && max !== "" && Number(max) < Number(min);
+
+  const money =
+    "tw:h-12 tw:w-full tw:rounded-md tw:border tw:border-border-strong tw:bg-surface tw:pl-7 tw:pr-3 tw:text-[0.9375rem] tw:text-text tw:outline-none tw:focus:border-text tw:focus:ring-2 tw:focus:ring-primary/30 " +
+    "tw:[appearance:textfield] tw:[&::-webkit-inner-spin-button]:appearance-none tw:[&::-webkit-outer-spin-button]:appearance-none";
+
+  return (
+    <Sheet
+      title="Filters"
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setMin("");
+              setMax("");
+              setPicked([]);
+            }}
+            className="tw:border-0 tw:bg-transparent tw:p-0 tw:font-semibold tw:text-text tw:underline tw:underline-offset-4"
+          >
+            Clear all
+          </button>
+          <Button disabled={invalid} onClick={() => onApply({ min, max, brands: picked })}>
+            Show cars
+          </Button>
+        </>
+      }
+    >
+      <fieldset className="tw:m-0 tw:border-0 tw:p-0">
+        <legend className="tw:mb-1 tw:text-lg tw:font-bold">Price per day</legend>
+        {price?.min != null && (
+          <p className="tw:mb-4 tw:text-sm tw:text-text-muted">
+            Cars on AutoInnovates cost ${Math.floor(price.min)} to ${Math.ceil(price.max)} a day.
+          </p>
+        )}
+        <div className="tw:flex tw:items-center tw:gap-3">
+          <label className="tw:relative tw:flex-1">
+            <span className="tw:mb-1 tw:block tw:text-xs tw:font-semibold tw:text-text-muted">Minimum</span>
+            <span className="tw:absolute tw:bottom-3 tw:left-3 tw:text-text-muted" aria-hidden="true">$</span>
+            <input type="number" inputMode="numeric" min="0" className={money} value={min} onChange={(e) => setMin(e.target.value)} />
+          </label>
+          <span className="tw:mt-5 tw:text-text-muted" aria-hidden="true">–</span>
+          <label className="tw:relative tw:flex-1">
+            <span className="tw:mb-1 tw:block tw:text-xs tw:font-semibold tw:text-text-muted">Maximum</span>
+            <span className="tw:absolute tw:bottom-3 tw:left-3 tw:text-text-muted" aria-hidden="true">$</span>
+            <input type="number" inputMode="numeric" min="0" className={money} value={max} onChange={(e) => setMax(e.target.value)} />
+          </label>
+        </div>
+        {invalid && (
+          <p role="alert" className="tw:mt-2 tw:mb-0 tw:text-sm tw:text-danger">
+            The maximum should be at least the minimum.
+          </p>
+        )}
+      </fieldset>
+
+      {brands.length > 0 && (
+        <fieldset className="tw:mt-8 tw:mb-0 tw:border-0 tw:border-t tw:border-border tw:p-0 tw:pt-8">
+          <legend className="tw:float-left tw:mb-4 tw:w-full tw:text-lg tw:font-bold">Brand</legend>
+          <div className="tw:clear-both tw:flex tw:flex-wrap tw:gap-2">
+            {brands.map((b) => (
+              <Chip key={b} active={picked.includes(b)} onClick={() => toggle(b)}>
+                {b}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </Sheet>
+  );
+}
+
+function Chip({ active, onClick, children, className = "" }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`tw:inline-flex tw:h-10 tw:shrink-0 tw:items-center tw:gap-2 tw:rounded-pill tw:border tw:px-4 tw:text-sm tw:font-medium tw:whitespace-nowrap tw:transition-colors tw:duration-150 ${
+        active
+          ? "tw:border-text tw:bg-inverse tw:text-on-inverse"
+          : "tw:border-border-strong tw:bg-surface tw:text-text tw:hover:border-text"
+      } ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function CardSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="tw:aspect-[4/3] tw:animate-pulse tw:rounded-md tw:bg-surface-alt" />
+      <div className="tw:mt-3 tw:h-4 tw:w-2/3 tw:animate-pulse tw:rounded tw:bg-surface-alt" />
+      <div className="tw:mt-2 tw:h-3.5 tw:w-1/2 tw:animate-pulse tw:rounded tw:bg-surface-alt" />
+      <div className="tw:mt-2 tw:h-3.5 tw:w-1/3 tw:animate-pulse tw:rounded tw:bg-surface-alt" />
+    </div>
+  );
+}
+
+/* ---------- page ---------- */
+
+const Cars = () => {
+  const [params, setParams] = useSearchParams();
+  const key = params.toString();
+  const query = useMemo(() => readQuery(new URLSearchParams(key)), [key]);
+
+  const [options, setOptions] = useState({ cities: [], brands: [], types: [], price: null });
+  const [pageFor, setPageFor] = useState({ key, page: 1 });
+  const page = pageFor.key === key ? pageFor.page : 1; // a new search starts again at page 1
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState({ key: null, page: 0, cars: [], meta: null, error: null });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    carsApi
+      .filters()
+      .then((f) => setOptions({ cities: f.cities ?? [], brands: f.brands ?? [], types: f.types ?? [], price: f.price ?? null }))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    carsApi
+      .search(toApi(readQuery(new URLSearchParams(key)), page))
+      .then((res) => {
+        if (cancelled) return;
+        setResult((prev) => ({
+          key,
+          page,
+          cars: page === 1 || prev.key !== key ? res.data : [...prev.cars, ...res.data],
+          meta: res.meta,
+          error: null,
+        }));
+      })
+      .catch((err) => {
+        if (!cancelled) setResult((prev) => ({ ...prev, key, page, error: err.message }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, page, retry]);
+
+  const loading = result.key !== key || result.page !== page;
+  const firstLoad = loading && (result.key !== key || page === 1);
+  const cars = result.key === key ? result.cars : [];
+  const total = result.key === key ? result.meta?.total ?? 0 : 0;
+  const hasMore = result.meta && result.key === key && result.meta.page < result.meta.totalPages;
+  const tripDays = tripLength(query.start, query.end);
+  const extraFilters = query.brands.length + (query.min ? 1 : 0) + (query.max ? 1 : 0);
+  const anyFilter = Boolean(query.city || query.start || query.type || extraFilters);
+
+  /** Merge changes into the URL; empty values are removed. */
+  const update = (changes) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(changes)) {
+      const value = Array.isArray(v) ? v.join(",") : v;
+      if (value === "" || value == null || (k === "sort" && value === "newest")) next.delete(k);
+      else next.set(k, value);
+    }
+    setParams(next);
+  };
+  const clearAll = () => setParams(new URLSearchParams());
+
+  useEffect(() => {
+    document.title = `${query.city ? `Cars in ${query.city}` : "Find a car"} · AutoInnovates`;
+  }, [query.city]);
+
+  const heading = query.city ? `Cars in ${query.city}` : "All cars";
+  const summary = [
+    firstLoad ? "Searching…" : `${total} car${total === 1 ? "" : "s"}`,
+    query.start && query.end && `${shortDate(query.start)} – ${shortDate(query.end)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className="tw:mx-auto tw:max-w-7xl tw:px-5 tw:pt-6 tw:pb-20 tw:md:px-8 tw:md:pt-8">
+      <div className="tw:mx-auto tw:max-w-4xl">
+        {/* keyed by the URL so the fields follow back/forward navigation */}
+        <SearchBar key={`${query.city}|${query.start}|${query.end}`} query={query} cities={options.cities} onSearch={update} />
+      </div>
+
+      <div className="tw:mt-6 tw:flex tw:items-center tw:gap-2 tw:md:mt-8">
+        <div className="tw:-my-1 tw:flex tw:min-w-0 tw:flex-1 tw:gap-2 tw:overflow-x-auto tw:py-1 tw:[scrollbar-width:none]">
+          <Chip active={!query.type} onClick={() => update({ type: "" })}>
+            All types
+          </Chip>
+          {options.types.map((t) => (
+            <Chip key={t} active={query.type.toLowerCase() === t.toLowerCase()} onClick={() => update({ type: t })}>
+              {t}
+            </Chip>
+          ))}
+        </div>
+        <Chip active={extraFilters > 0} onClick={() => setFiltersOpen(true)} className="tw:shadow-sm">
+          <i className="bi bi-sliders" aria-hidden="true" />
+          Filters
+          {extraFilters > 0 && (
+            <span className="tw:flex tw:size-5 tw:items-center tw:justify-center tw:rounded-pill tw:bg-primary tw:text-xs tw:font-bold tw:text-on-primary">
+              {extraFilters}
+            </span>
+          )}
+        </Chip>
+      </div>
+
+      <div className="tw:mt-8 tw:mb-6 tw:flex tw:flex-wrap tw:items-end tw:justify-between tw:gap-4">
+        <div>
+          <h1 className="tw:m-0 tw:text-2xl tw:font-extrabold tw:tracking-tight tw:md:text-[1.75rem]">{heading}</h1>
+          <p className="tw:mt-1 tw:mb-0 tw:text-text-muted" aria-live="polite">
+            {summary}
+          </p>
+        </div>
+        <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">
+          <span className="tw:text-text-muted">Sort by</span>
+          <select
+            value={query.sort}
+            onChange={(e) => update({ sort: e.target.value })}
+            className="tw:h-10 tw:rounded-pill tw:border tw:border-border-strong tw:bg-surface tw:pr-8 tw:pl-4 tw:font-semibold tw:text-text tw:outline-none tw:focus:border-text"
+          >
+            {SORTS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {result.error && result.key === key && (
+        <div role="alert" className="tw:mb-8 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 tw:rounded-md tw:bg-danger-soft tw:px-4 tw:py-3 tw:text-danger">
+          <span>Couldn't load cars: {result.error}</span>
+          <Button variant="secondary" size="sm" onClick={() => setRetry((n) => n + 1)}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {firstLoad ? (
+        <div className="tw:grid tw:grid-cols-1 tw:gap-x-6 tw:gap-y-10 tw:sm:grid-cols-2 tw:lg:grid-cols-3 tw:xl:grid-cols-4">
+          {Array.from({ length: 8 }, (_, i) => (
+            <CardSkeleton key={i} />
+          ))}
+        </div>
+      ) : cars.length > 0 ? (
+        <>
+          <ul className="tw:m-0 tw:grid tw:list-none tw:grid-cols-1 tw:gap-x-6 tw:gap-y-10 tw:p-0 tw:sm:grid-cols-2 tw:lg:grid-cols-3 tw:xl:grid-cols-4">
+            {cars.map((car) => (
+              <li key={car.id}>
+                <CarCard car={car} tripDays={tripDays} />
+              </li>
+            ))}
+          </ul>
+          <div className="tw:mt-12 tw:flex tw:flex-col tw:items-center tw:gap-3">
+            <p className="tw:m-0 tw:text-sm tw:text-text-muted">
+              Showing {cars.length} of {total}
+            </p>
+            {hasMore && (
+              <Button variant="secondary" loading={loading} onClick={() => setPageFor({ key, page: page + 1 })}>
+                Show more cars
+              </Button>
+            )}
+          </div>
+        </>
+      ) : (
+        !result.error && (
+          <div className="tw:mx-auto tw:max-w-md tw:py-16 tw:text-center">
+            <i className="bi bi-car-front tw:text-5xl tw:text-text-subtle" aria-hidden="true" />
+            <h2 className="tw:mt-4 tw:mb-2 tw:text-xl tw:font-bold">No cars match your search</h2>
+            <p className="tw:mb-6 tw:text-text-muted">
+              {query.start
+                ? "Every match is booked for those dates. Try other dates or fewer filters."
+                : "Try a nearby city or fewer filters."}
+            </p>
+            {anyFilter && <Button onClick={clearAll}>Clear search</Button>}
+          </div>
+        )
+      )}
+
+      {filtersOpen && (
+        <FiltersSheet
+          query={query}
+          brands={options.brands}
+          price={options.price}
+          onClose={() => setFiltersOpen(false)}
+          onApply={(f) => {
+            update({ min: f.min, max: f.max, brand: f.brands });
+            setFiltersOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+};
 
 export default Cars;

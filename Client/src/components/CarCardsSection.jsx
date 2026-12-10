@@ -1,149 +1,70 @@
-import React, {
-  useEffect,
-  useState,
-  useRef,
-  useCallback,
-  useMemo,
-} from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { carsApi } from "../api";
-import { DEFAULT_CAR_IMAGE, fallbackImage } from "../config";
-import { FaStar, FaChevronLeft, FaChevronRight } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
-import "../styles/CarCardsSection.css";
+import CarCard from "./ui/CarCard";
 
+const rowItem = "tw:w-[78%] tw:shrink-0 tw:snap-start tw:sm:w-[300px] tw:lg:w-[calc((100%-4.5rem)/4)]";
+
+/** Home page, below the film: a swipeable row of the best-rated cars. */
 const CarCardsSection = () => {
-  const [cars, setCars] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const scrollRef = useRef(null);
-  const navigate = useNavigate();
-
-  // ========== Fetch Cars ==========
-  const fetchCars = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await carsApi.search({ sort: "rating", limit: 12 });
-      setCars(res.data);
-    } catch (err) {
-      console.error("Error fetching cars:", err);
-      setCars([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [cars, setCars] = useState(null); // null while loading
+  const row = useRef(null);
 
   useEffect(() => {
-    fetchCars();
-  }, [fetchCars]);
-
-  // ========== Scroll ==========
-  const scroll = useCallback((direction) => {
-    if (!scrollRef.current) return;
-    const scrollAmount = 300;
-    scrollRef.current.scrollBy({
-      left: direction === "left" ? -scrollAmount : scrollAmount,
-      behavior: "smooth",
-    });
+    carsApi
+      .search({ sort: "rating", limit: 12 })
+      .then((res) => setCars(res.data))
+      .catch(() => setCars([]));
   }, []);
 
-  // ========== Helpers ==========
-  const getImageUrl = useCallback((car) => car.image_url || DEFAULT_CAR_IMAGE, []);
+  const scroll = (dir) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.9, behavior: "smooth" });
+  const arrow =
+    "tw:flex tw:size-9 tw:items-center tw:justify-center tw:rounded-pill tw:border tw:border-border-strong tw:bg-surface tw:text-text tw:transition-colors tw:hover:border-text";
 
-  const formatPrice = useMemo(
-    () =>
-      new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format,
-    []
-  );
-
-  const handleCardClick = useCallback(
-    (id) => {
-      navigate(`/cars/${id}`);
-    },
-    [navigate]
-  );
-
-  // ========== Render Car Card ==========
-  const renderCarCard = useCallback(
-    (car) => (
-      <div
-        className="car-card horizontal"
-        key={car.id}
-        onClick={() => handleCardClick(car.id)}
-      >
-        <div className="car-image">
-          <img
-            src={getImageUrl(car)}
-            alt={`${car.brand} ${car.model}`}
-            loading="lazy"
-            onError={fallbackImage()}
-          />
-        </div>
-        <div className="car-details">
-          <h3 className="car-name">
-            {car.brand} {car.model}
-          </h3>
-
-          {car.rating ? (
-            <div className="rating-section">
-              <span className="rating">
-                {Number(car.rating).toFixed(1)}
-                <FaStar className="ms-1" />
-              </span>
-              <span className="trips">({car.total_trips || 0} trips)</span>
-            </div>
-          ) : (
-            <div className="rating-section">
-              <span className="new-listing">New listing</span>
-            </div>
-          )}
-
-          <div className="pricing">
-            <span className="price">
-              {formatPrice(car.price_per_day || 0)}/day
-            </span>
-          </div>
-        </div>
-      </div>
-    ),
-    [formatPrice, getImageUrl, handleCardClick]
-  );
+  if (cars?.length === 0) return null; // nothing listed yet: the film's call to action is enough
 
   return (
-    <section className="car-cards-section">
-      <div className="container py-4">
-        <div className="d-flex justify-content-between align-items-center mb-3">
-          <h2 className="section-title">
-            Monthly newer car rentals in Pakistan
+    <section aria-labelledby="top-rated" className="tw:mx-auto tw:max-w-7xl tw:px-5 tw:py-14 tw:md:px-8 tw:md:py-20">
+      <div className="tw:mb-6 tw:flex tw:items-end tw:justify-between tw:gap-4">
+        <div>
+          <h2 id="top-rated" className="tw:m-0 tw:text-2xl tw:font-extrabold tw:tracking-tight tw:md:text-[1.75rem]">
+            Top-rated cars
           </h2>
-          <div className="navigation-arrows">
-            <button className="arrow-btn" onClick={() => scroll("left")}>
-              <FaChevronLeft />
+          <p className="tw:mt-1 tw:mb-0 tw:text-text-muted">The cars renters rate highest right now.</p>
+        </div>
+        <div className="tw:flex tw:items-center tw:gap-3">
+          <Link to="/cars?sort=rating" className="tw:font-semibold tw:whitespace-nowrap tw:text-text tw:underline tw:underline-offset-4">
+            See all
+          </Link>
+          <div className="tw:hidden tw:gap-2 tw:md:flex">
+            <button type="button" className={arrow} onClick={() => scroll(-1)} aria-label="Scroll left">
+              <i className="bi bi-chevron-left" aria-hidden="true" />
             </button>
-            <button className="arrow-btn" onClick={() => scroll("right")}>
-              <FaChevronRight />
+            <button type="button" className={arrow} onClick={() => scroll(1)} aria-label="Scroll right">
+              <i className="bi bi-chevron-right" aria-hidden="true" />
             </button>
           </div>
         </div>
-
-        {loading ? (
-          <div className="loading-container">
-            <div className="loading-spinner"></div>
-            <p>Loading cars...</p>
-          </div>
-        ) : cars.length === 0 ? (
-          <div className="no-results">
-            <p>No cars found</p>
-          </div>
-        ) : (
-          <div className="horizontal-scroll-container" ref={scrollRef}>
-            {cars.map((car) => renderCarCard(car))}
-          </div>
-        )}
       </div>
+
+      <ul
+        ref={row}
+        className="tw:-mx-5 tw:m-0 tw:flex tw:list-none tw:snap-x tw:snap-mandatory tw:scroll-px-5 tw:gap-6 tw:overflow-x-auto tw:px-5 tw:pb-2 tw:[scrollbar-width:none] tw:md:mx-0 tw:md:scroll-px-0 tw:md:px-0"
+      >
+        {cars === null
+          ? Array.from({ length: 4 }, (_, i) => (
+              <li key={i} className={rowItem} aria-hidden="true">
+                <div className="tw:aspect-[4/3] tw:animate-pulse tw:rounded-md tw:bg-surface-alt" />
+                <div className="tw:mt-3 tw:h-4 tw:w-2/3 tw:animate-pulse tw:rounded tw:bg-surface-alt" />
+                <div className="tw:mt-2 tw:h-3.5 tw:w-1/2 tw:animate-pulse tw:rounded tw:bg-surface-alt" />
+              </li>
+            ))
+          : cars.map((car) => (
+              <li key={car.id} className={rowItem}>
+                <CarCard car={car} />
+              </li>
+            ))}
+      </ul>
     </section>
   );
 };
