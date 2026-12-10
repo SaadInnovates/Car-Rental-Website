@@ -94,14 +94,7 @@ const App = () => {
             </RoleRoute>
           }
         />
-        <Route
-          path="/become-host"
-          element={
-            <RoleRoute>
-              <BecomeHost />
-            </RoleRoute>
-          }
-        />
+        <Route path="/become-host" element={<BecomeHost />} />
         <Route
           path="/my-bookings"
           element={
