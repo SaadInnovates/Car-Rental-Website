@@ -1,7 +1,7 @@
 /* --- Invoice Internal Layout --- */
 .booking-invoice {
   padding: 0.5rem 0;
-  color: var(--text-dark);
+  color: var(--tw-color-text);
   animation: fadeIn 0.3s ease-in;
 }
 
@@ -18,18 +18,18 @@
   align-items: center;
   margin: 0;
   padding: 1rem 0;
-  border-bottom: 1px dashed #e2e8f0; /* Soft dashed line for a "receipt" feel */
+  border-bottom: 1px dashed var(--tw-color-border); /* Soft dashed line for a "receipt" feel */
 }
 
 .invoice-body p span {
-  color: var(--text-light);
+  color: var(--tw-color-text-muted);
   font-weight: 500;
   font-size: 0.95rem;
 }
 
 .invoice-body p strong {
   font-weight: 700;
-  color: var(--text-dark);
+  color: var(--tw-color-text);
   text-align: right;
 }
 
@@ -38,7 +38,7 @@
   border-bottom: none;
   margin-top: 1rem;
   padding: 1.5rem 0;
-  background: #f8fafc; /* Slight highlight for the total row */
+  background: var(--tw-color-bg); /* Slight highlight for the total row */
   margin-left: -2rem; /* Pull back against parent padding */
   margin-right: -2rem;
   padding-left: 2rem;
@@ -55,22 +55,22 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--primary);
-  color: #ffffff;
+  background: var(--tw-color-primary);
+  color: var(--tw-color-on-primary);
   border: none;
   padding: 1.1rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--tw-radius-md);
   font-size: 1rem;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+  transition: all var(--tw-duration-base) var(--tw-ease-out);
+  box-shadow: var(--tw-shadow-md);
 }
 
 .invoice-actions button:hover {
-  background: var(--primary-dark);
+  background: var(--tw-color-primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 6px 15px rgba(37, 99, 235, 0.3);
+  box-shadow: var(--tw-shadow-md);
 }
 
 .invoice-actions button:active {
@@ -81,7 +81,7 @@
 .invoice-loader {
   padding: 3rem;
   text-align: center;
-  color: var(--text-light);
+  color: var(--tw-color-text-muted);
   font-weight: 600;
   font-style: italic;
   display: flex;

@@ -3,27 +3,27 @@
   margin: 50px auto;
   padding: 30px 20px;
   text-align: center;
-  background-color: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+  background-color: var(--tw-color-surface);
+  border-radius: var(--tw-radius-md);
+  box-shadow: var(--tw-shadow-lg);
 }
 
 .become-host-container h1 {
   font-size: 2.5rem;
   margin-bottom: 15px;
-  color: #111827;
+  color: var(--tw-color-text);
 }
 
 .become-host-container h2 {
   font-size: 2rem;
   margin-bottom: 10px;
-  color: #111827;
+  color: var(--tw-color-text);
 }
 
 .become-host-container p {
   font-size: 1.1rem;
   margin-bottom: 25px;
-  color: #4b5563;
+  color: var(--tw-color-text);
 }
 
 .benefits {
@@ -40,32 +40,32 @@
   align-items: center;
   gap: 12px;
   padding: 15px;
-  background-color: #f9fafb;
-  border-radius: 10px;
+  background-color: var(--tw-color-bg);
+  border-radius: var(--tw-radius-md);
   font-size: 1rem;
-  color: #374151;
-  transition: transform 0.2s, box-shadow 0.2s;
+  color: var(--tw-color-text);
+  transition: transform var(--tw-duration-base) var(--tw-ease-out), box-shadow var(--tw-duration-base) var(--tw-ease-out);
 }
 
 .benefit i {
   font-size: 1.8rem;
-  color: #3b82f6;
+  color: var(--tw-color-accent);
 }
 
 .benefit:hover {
   transform: translateY(-4px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--tw-shadow-md);
 }
 
 .become-host-btn {
   padding: 12px 30px;
   font-size: 1.1rem;
-  border-radius: 8px;
-  transition: background-color 0.2s, transform 0.2s;
+  border-radius: var(--tw-radius-pill);
+  transition: background-color var(--tw-duration-base) var(--tw-ease-out), transform var(--tw-duration-base) var(--tw-ease-out);
 }
 
 .become-host-btn:hover {
-  background-color: #2563eb;
+  background-color: var(--tw-color-primary-hover);
   transform: translateY(-2px);
 }
 

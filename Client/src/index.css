@@ -1,10 +1,189 @@
-:root {
-  --primary-color: #17171a; /* Modern Purple/Blue */
-  --text-dark: #1a1a1a;
-  --text-muted: #7c7a7a;
-  --bg-light: #f7f7f7;
-  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  --transition: all 0.3s ease;
-  --radius-lg: 16px;
-  --radius-md: 12px;
+/* ============================================================================
+   AutoInnovates design tokens + global styles.  Source of truth: DESIGN-BRIEF.md.
+
+   Cascade layers, lowest priority first:
+     bootstrap   Bootstrap 5 (being phased out; kept below everything else)
+     sw          the home-page film engine (src/lib/letsScroll.js injects @layer sw)
+     theme/base/components/utilities   Tailwind v4
+   Component CSS files in src/styles are unlayered, so they still win over all of these.
+
+   Tailwind runs with the `tw` prefix (tw:flex, tw:bg-primary, tw:rounded-md …) because
+   Bootstrap uses many of the same class names with different meanings (p-3, w-100,
+   shadow-sm, collapse). Every token below is also a CSS variable with the same prefix:
+   --color-primary is used as var(--tw-color-primary) in plain CSS. Inside @theme, references
+   to other tokens must also use the prefixed name.
+   ========================================================================== */
+@layer bootstrap, sw, theme, base, components, utilities;
+
+@import "bootstrap/dist/css/bootstrap.min.css" layer(bootstrap);
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
+@import "@fontsource-variable/plus-jakarta-sans";
+
+/* `static`: emit every token even when no Tailwind class uses it, because plain CSS does. */
+@theme static {
+  /* ---- Primitives: the brand palette (name = what it is) ---- */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-midnight: #0e1116;
+  --color-graphite: #1c222b;
+  --color-paper: #f6f3ec;
+  --color-amber: #f5a524;
+  --color-amber-light: #ffb53d;
+  --color-amber-deep: #e8951a;
+  --color-amber-wash: #fdf1dc;
+  --color-teal: #2ec4b6;
+  --color-teal-deep: #0e766d;
+  --color-asphalt: #8a94a6;
+  --color-asphalt-light: #b3bac6;
+  --color-slate: #5b6372;
+  --color-sand: #efeae0;
+  --color-sand-line: #e4dfd4;
+  --color-sand-strong: #cfc8ba;
+  --color-green: #1f9d6b;
+  --color-green-wash: #e3f4ec;
+  --color-red: #d64545;
+  --color-red-wash: #fbe7e7;
+  --color-ochre: #b7791f;
+
+  /* ---- Semantic: what a color is for (use these in components) ---- */
+  --color-bg: var(--tw-color-paper);                 /* page background */
+  --color-surface: var(--tw-color-white);            /* cards, panels, inputs */
+  --color-surface-alt: var(--tw-color-sand);         /* subtle fills inside surfaces */
+  --color-text: var(--tw-color-midnight);
+  --color-text-muted: var(--tw-color-slate);         /* secondary text; 5:1 on Paper */
+  --color-text-subtle: var(--tw-color-asphalt);      /* placeholders, disabled, large captions only */
+  --color-border: var(--tw-color-sand-line);
+  --color-border-strong: var(--tw-color-sand-strong);
+  --color-primary: var(--tw-color-amber);            /* main actions, highlights, stars */
+  --color-primary-hover: var(--tw-color-amber-deep);
+  --color-primary-soft: var(--tw-color-amber-wash);  /* tinted backgrounds, selected states */
+  --color-on-primary: var(--tw-color-midnight);      /* text on amber (white fails contrast) */
+  --color-accent: var(--tw-color-teal-deep);         /* links and accent text on light backgrounds */
+  --color-accent-bright: var(--tw-color-teal);       /* accent on dark backgrounds */
+  --color-inverse: var(--tw-color-midnight);         /* dark bands: hero, footer, film */
+  --color-inverse-alt: var(--tw-color-graphite);
+  --color-on-inverse: var(--tw-color-paper);
+  --color-success: var(--tw-color-green);
+  --color-success-soft: var(--tw-color-green-wash);
+  --color-danger: var(--tw-color-red);
+  --color-danger-soft: var(--tw-color-red-wash);
+  --color-warning: var(--tw-color-ochre);            /* warning text; use primary-soft behind it */
+  --color-warning-soft: var(--tw-color-amber-wash);
+
+  /* ---- Typography ---- */
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* ---- Shape ---- */
+  --radius-*: initial;
+  --radius-sm: 8px;      /* chips, small controls */
+  --radius-md: 12px;     /* cards, inputs (the default) */
+  --radius-lg: 16px;     /* large panels, modals */
+  --radius-pill: 999px;  /* buttons */
+
+  /* ---- Elevation (cool shadows tinted with Midnight) ---- */
+  --shadow-*: initial;
+  --shadow-sm: 0 1px 2px rgb(14 17 22 / 0.06), 0 1px 3px rgb(14 17 22 / 0.04);
+  --shadow-md: 0 6px 16px -4px rgb(14 17 22 / 0.10), 0 2px 6px rgb(14 17 22 / 0.05);
+  --shadow-lg: 0 18px 40px -12px rgb(14 17 22 / 0.22), 0 4px 12px rgb(14 17 22 / 0.06);
+
+  /* ---- Motion: subtle, ease-out, no bounce ---- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+
+  /* ---- Stacking order for page-level layers ---- */
+  --z-nav: 1000;
+  --z-dropdown: 1100;
+  --z-overlay: 2000;   /* modal backdrops, fullscreen viewers */
+  --z-modal: 2010;
+  --z-toast: 3000;
+}
+
+/* Bootstrap reads its own variables; point them at the tokens so its components match. */
+@layer base {
+  :root {
+    --bs-body-font-family: var(--tw-font-sans);
+    --bs-body-color: var(--tw-color-text);
+    --bs-body-bg: var(--tw-color-bg);
+    --bs-emphasis-color: var(--tw-color-text);
+    --bs-secondary-color: var(--tw-color-text-muted);
+    --bs-border-color: var(--tw-color-border);
+    --bs-border-radius: var(--tw-radius-md);
+    --bs-border-radius-lg: var(--tw-radius-lg);
+    --bs-border-radius-sm: var(--tw-radius-sm);
+    --bs-primary: var(--tw-color-primary);
+    --bs-primary-rgb: 245, 165, 36;
+    --bs-link-color: var(--tw-color-accent);
+    --bs-link-color-rgb: 14, 118, 109;
+    --bs-link-hover-color: var(--tw-color-text);
+    --bs-link-hover-color-rgb: 14, 17, 22;
+    --bs-success: var(--tw-color-success);
+    --bs-danger: var(--tw-color-danger);
+    --bs-focus-ring-color: rgb(245 165 36 / 0.35);
+  }
+
+  body {
+    font-family: var(--tw-font-sans);
+    color: var(--tw-color-text);
+    background: var(--tw-color-bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .btn {
+    --bs-btn-border-radius: var(--tw-radius-pill);
+    --bs-btn-font-weight: 600;
+  }
+
+  .btn-primary {
+    --bs-btn-color: var(--tw-color-on-primary);
+    --bs-btn-bg: var(--tw-color-primary);
+    --bs-btn-border-color: var(--tw-color-primary);
+    --bs-btn-hover-color: var(--tw-color-on-primary);
+    --bs-btn-hover-bg: var(--tw-color-primary-hover);
+    --bs-btn-hover-border-color: var(--tw-color-primary-hover);
+    --bs-btn-active-color: var(--tw-color-on-primary);
+    --bs-btn-active-bg: var(--tw-color-primary-hover);
+    --bs-btn-active-border-color: var(--tw-color-primary-hover);
+    --bs-btn-disabled-color: var(--tw-color-on-primary);
+    --bs-btn-disabled-bg: var(--tw-color-primary);
+    --bs-btn-disabled-border-color: var(--tw-color-primary);
+  }
+
+  .btn-outline-primary {
+    --bs-btn-color: var(--tw-color-text);
+    --bs-btn-border-color: var(--tw-color-primary);
+    --bs-btn-hover-color: var(--tw-color-on-primary);
+    --bs-btn-hover-bg: var(--tw-color-primary);
+    --bs-btn-hover-border-color: var(--tw-color-primary);
+    --bs-btn-active-color: var(--tw-color-on-primary);
+    --bs-btn-active-bg: var(--tw-color-primary-hover);
+  }
+
+  .form-control:focus,
+  .form-select:focus {
+    border-color: var(--tw-color-primary);
+    box-shadow: 0 0 0 0.2rem rgb(245 165 36 / 0.25);
+  }
+
+  .text-primary { color: var(--tw-color-accent) !important; }
+  .bg-primary { background-color: var(--tw-color-primary) !important; color: var(--tw-color-on-primary) !important; }
+
+  :focus-visible {
+    outline: 2px solid var(--tw-color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }

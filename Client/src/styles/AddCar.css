@@ -12,7 +12,7 @@
 
 .add-car-page .hint {
   font-size: 15px;
-  color: #6b7280;
+  color: var(--tw-color-text-muted);
   margin-bottom: 28px;
 }
 

@@ -1,10 +1,10 @@
 /* HostProfile.css - Mobile First */
 .host-profile {
-  background: #fff;
+  background: var(--tw-color-surface);
   padding: 1.2rem;
-  border-radius: 12px;
+  border-radius: var(--tw-radius-md);
   margin-top: 1rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--tw-shadow-md);
 }
 
 .host-header {
@@ -19,20 +19,20 @@
   height: 70px;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid #f0f0f0;
+  border: 3px solid var(--tw-color-border);
 }
 
 .host-info h3 {
   font-size: 1.1rem;
   margin-bottom: 0.3rem;
-  color: #333;
+  color: var(--tw-color-text);
 }
 
 .host-location {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  color: #666;
+  color: var(--tw-color-text-muted);
   font-size: 0.85rem;
   margin-bottom: 0.5rem;
 }
@@ -42,7 +42,7 @@
   flex-wrap: wrap;
   gap: 0.8rem;
   font-size: 0.8rem;
-  color: #555;
+  color: var(--tw-color-text-muted);
   margin-top: 0.5rem;
 }
 
@@ -50,41 +50,41 @@
   display: flex;
   align-items: center;
   gap: 0.3rem;
-  background: #f7f7f7;
+  background: var(--tw-color-bg);
   padding: 0.3rem 0.6rem;
-  border-radius: 6px;
+  border-radius: var(--tw-radius-sm);
 }
 
 .stat-item.verified {
-  color: #4caf50;
-  background: #e8f5e9;
+  color: var(--tw-color-success);
+  background: var(--tw-color-success-soft);
 }
 
 .host-bio {
   margin-top: 1rem;
   line-height: 1.6;
   font-size: 0.9rem;
-  color: #444;
+  color: var(--tw-color-text);
   padding-top: 1rem;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--tw-color-border);
 }
 
 .contact-host-btn {
   margin-top: 1.2rem;
   width: 100%;
   padding: 0.9rem;
-  border-radius: 10px;
-  background: #000;
-  color: #fff;
+  border-radius: var(--tw-radius-pill);
+  background: var(--tw-color-inverse);
+  color: var(--tw-color-white);
   font-weight: 600;
   border: none;
   cursor: pointer;
   font-size: 0.95rem;
-  transition: background 0.2s;
+  transition: background var(--tw-duration-base) var(--tw-ease-out);
 }
 
 .contact-host-btn:hover {
-  background: #333;
+  background: var(--tw-color-inverse-alt);
 }
 
 /* Verification Badges */
@@ -99,10 +99,10 @@
   display: flex;
   align-items: center;
   gap: 0.3rem;
-  background: #e3f2fd;
-  color: #1976d2;
+  background: var(--tw-color-primary-soft);
+  color: var(--tw-color-accent);
   padding: 0.3rem 0.6rem;
-  border-radius: 4px;
+  border-radius: var(--tw-radius-sm);
   font-size: 0.75rem;
 }
 

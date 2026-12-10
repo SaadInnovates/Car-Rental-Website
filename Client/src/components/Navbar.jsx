@@ -210,13 +210,16 @@ const Navbar = () => {
                     </Link>
                   </li>
 
-                  <Link
-                    to="/cars"
-                    className="btn why-choose-btn"
-                    onClick={() => setOpen(false)}
-                  >
-                    Browse Cars
-                  </Link>
+                  <li>
+                    <Link
+                      className="dropdown-item py-2"
+                      to="/cars"
+                      onClick={() => setOpen(false)}
+                    >
+                      <i className="bi bi-car-front me-2"></i>
+                      Browse Cars
+                    </Link>
+                  </li>
 
                   <Link
                     className="dropdown-item py-2"

@@ -4,16 +4,16 @@
   justify-content: center;
   align-items: center;
   height: 100vh;
-  background: linear-gradient(135deg, #f9f9f9, #eef2f7);
+  background: linear-gradient(135deg, var(--tw-color-bg), var(--tw-color-surface-alt));
   padding: 1rem;
 }
 
 /* Card */
 .verify-email-card {
-  background-color: #ffffff;
+  background-color: var(--tw-color-surface);
   padding: 2.5rem 2.8rem;
-  border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+  border-radius: var(--tw-radius-md);
+  box-shadow: var(--tw-shadow-lg);
   text-align: center;
   max-width: 420px;
   width: 100%;
@@ -24,7 +24,7 @@
 .verify-email-status {
   font-size: 1.35rem;
   font-weight: 600;
-  color: #222;
+  color: var(--tw-color-text);
   margin-bottom: 1.5rem;
   line-height: 1.4;
 }
@@ -32,7 +32,7 @@
 /* Please wait text */
 .verify-email-wait {
   font-size: 0.95rem;
-  color: #666;
+  color: var(--tw-color-text-muted);
   margin-top: 0.5rem;
 }
 
@@ -48,15 +48,15 @@
 .resend-input {
   padding: 0.75rem 0.9rem;
   font-size: 0.95rem;
-  border-radius: 6px;
-  border: 1px solid #ccc;
+  border-radius: var(--tw-radius-sm);
+  border: 1px solid var(--tw-color-border-strong);
   outline: none;
-  transition: border 0.2s ease, box-shadow 0.2s ease;
+  transition: border var(--tw-duration-base) var(--tw-ease-out), box-shadow var(--tw-duration-base) var(--tw-ease-out);
 }
 
 .resend-input:focus {
-  border-color: #007bff;
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.15);
+  border-color: var(--tw-color-primary);
+  box-shadow: 0 0 0 2px rgb(245 165 36 / 0.15);
 }
 
 /* Resend button */
@@ -65,21 +65,21 @@
   font-size: 0.95rem;
   font-weight: 500;
   border: none;
-  border-radius: 6px;
-  background-color: #007bff;
-  color: #fff;
+  border-radius: var(--tw-radius-pill);
+  background-color: var(--tw-color-primary);
+  color: var(--tw-color-on-primary);
   cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.1s ease,
-    box-shadow 0.1s ease;
+  transition: background-color var(--tw-duration-base) var(--tw-ease-out), transform var(--tw-duration-fast) var(--tw-ease-out),
+    box-shadow var(--tw-duration-fast) var(--tw-ease-out);
 }
 
 .resend-btn:hover {
-  background-color: #0056b3;
+  background-color: var(--tw-color-primary-hover);
 }
 
 .resend-btn:active {
   transform: translateY(1px);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15) inset;
+  box-shadow: 0 3px 8px rgb(14 17 22 / 0.15) inset;
 }
 
 /* Fade-in animation */

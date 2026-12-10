@@ -8,6 +8,7 @@ import { bookingsApi } from "../api";
 import { AuthContext } from "../context/AuthContext";
 import "../styles/Bookings.css";
 
+import { palette } from "../lib/palette";
 /** 'YYYY-MM-DD' → local Date at midnight (new Date('YYYY-MM-DD') would be UTC and can shift a day). */
 const parseDay = (s) => {
   const [y, m, d] = s.split("-").map(Number);
@@ -88,7 +89,8 @@ const Bookings = ({ car, availability }) => {
           maxDate={addDays(new Date(), 365)}
           disabledDates={disabledDates}
           moveRangeOnFirstSelection={false}
-          rangeColors={["#FF5A5F"]}
+          rangeColors={[palette.primary]}
+          color={palette.primary}
           months={1}
           direction="horizontal"
         />

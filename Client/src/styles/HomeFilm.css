@@ -3,15 +3,15 @@
    Signal Teal #2EC4B6, Asphalt #8A94A6. The engine's defaults assume a light page; the film
    is dark, so the pieces that hard-code white are restyled here. */
 .home-film {
-  --sw-bg: #0e1116;
-  --sw-ink: #f6f3ec;
-  --sw-ink-soft: #b3bac6; /* Asphalt lifted for contrast on Midnight */
-  --sw-accent: #f5a524;
-  --sw-font-display: "Segoe UI Variable Display", "SF Pro Display", system-ui, -apple-system, sans-serif;
-  --sw-font-body: "Segoe UI Variable Text", "SF Pro Text", system-ui, -apple-system, sans-serif;
+  --sw-bg: var(--tw-color-inverse);
+  --sw-ink: var(--tw-color-on-inverse);
+  --sw-ink-soft: var(--tw-color-asphalt-light); /* Asphalt lifted for contrast on Midnight */
+  --sw-accent: var(--tw-color-primary);
+  --sw-font-body: var(--tw-font-sans);
+  --sw-font-display: var(--tw-font-sans);
 }
 
-.home-film .sw-sky { background: #0e1116; }
+.home-film .sw-sky { background: var(--tw-color-inverse); }
 .home-film .sw-topbar,
 .home-film .sw-scrollbar { display: none; } /* the site navbar sits on top instead */
 
@@ -19,28 +19,28 @@
 .home-film .sw-copy__eyebrow { color: var(--sw-accent); }
 
 .home-film .sw-copy__tags li {
-  color: #f6f3ec;
-  background: color-mix(in srgb, #1c222b 70%, transparent);
+  color: var(--tw-color-on-inverse);
+  background: color-mix(in srgb, var(--tw-color-inverse-alt) 70%, transparent);
   border: 1px solid color-mix(in srgb, var(--sw-accent) 45%, transparent);
   backdrop-filter: blur(6px);
 }
 
 .home-film .sw-btn { text-decoration: none; } /* Bootstrap underlines links; the engine CSS is in a lower cascade layer */
-.home-film .sw-btn--primary { color: #0e1116; background: #f5a524; }
-.home-film .sw-btn--primary:hover { background: #ffb53d; }
+.home-film .sw-btn--primary { color: var(--tw-color-on-primary); background: var(--tw-color-primary); }
+.home-film .sw-btn--primary:hover { background: var(--tw-color-amber-light); }
 .home-film .sw-btn--ghost {
-  color: #f6f3ec;
-  border-color: color-mix(in srgb, #f6f3ec 45%, transparent);
-  background: color-mix(in srgb, #0e1116 35%, transparent);
+  color: var(--tw-color-on-inverse);
+  border-color: color-mix(in srgb, var(--tw-color-on-inverse) 45%, transparent);
+  background: color-mix(in srgb, var(--tw-color-inverse) 35%, transparent);
 }
 .home-film .sw-btn:focus-visible {
-  outline: 3px solid #2ec4b6;
+  outline: 3px solid var(--tw-color-accent-bright);
   outline-offset: 3px;
 }
 
 .home-film .sw-route__label {
-  color: #f6f3ec;
-  background: color-mix(in srgb, #1c222b 85%, transparent);
+  color: var(--tw-color-on-inverse);
+  background: color-mix(in srgb, var(--tw-color-inverse-alt) 85%, transparent);
 }
 
 /* Whatever follows the film on the home page slides up over its last frame. At least a screen
@@ -50,5 +50,5 @@
   position: relative;
   z-index: 70;
   min-height: 100vh;
-  background: #f6f3ec;
+  background: var(--tw-color-bg);
 }

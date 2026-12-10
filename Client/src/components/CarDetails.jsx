@@ -74,7 +74,8 @@ const CarDetails = () => {
           <span className="car-type">{car.car_type}</span>
           <span className="car-location">📍 {car.city}</span>
           <span className="car-rating">
-            ★ {car.review_count > 0 ? car.rating.toFixed(1) : "New"} ({car.review_count})
+            <span className="tw:text-primary" aria-hidden="true">★</span>{" "}
+            {car.review_count > 0 ? car.rating.toFixed(1) : "New"} ({car.review_count})
           </span>
           {car.total_trips > 0 && <span className="car-trips">{car.total_trips} trips</span>}
         </div>

@@ -1,18 +1,18 @@
 /* ===== Bookings.css - Mobile First ===== */
 .booking-widget {
-  background-color: #fff;
-  border-radius: 12px;
+  background-color: var(--tw-color-surface);
+  border-radius: var(--tw-radius-md);
   padding: 1.2rem;
   width: 100%;
   max-width: 100%;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--tw-shadow-md);
   margin-bottom: 1rem;
 }
 
 .booking-widget h3 {
   font-size: 1.2rem;
   margin-bottom: 1.2rem;
-  color: #333;
+  color: var(--tw-color-text);
   font-weight: 600;
   text-align: left;
 }
@@ -39,8 +39,8 @@
 .rdrCalendarWrapper {
   flex: 0 0 300px; /* adjust width for smooth scrolling */
   min-width: 300px;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-radius: var(--tw-radius-sm);
+  box-shadow: var(--tw-shadow-md);
   font-size: 0.85rem;
 }
 
@@ -59,6 +59,17 @@
 .rdrWeekDay {
   font-size: 0.75rem;
   padding: 0.5rem 0;
+  color: var(--tw-color-text-muted);
+}
+
+.rdrMonthName,
+.rdrDayNumber span {
+  color: var(--tw-color-text);
+}
+
+.rdrDayPassive .rdrDayNumber span,
+.rdrDayDisabled .rdrDayNumber span {
+  color: var(--tw-color-text-subtle);
 }
 
 /* Day styling */
@@ -69,25 +80,25 @@
 
 /* Highlight selected days */
 .rdrDayToday {
-  border: 2px solid #ff5a5f !important;
-  color: #ff5a5f !important;
+  border: 2px solid var(--tw-color-primary) !important;
+  color: var(--tw-color-accent) !important;
   font-weight: 600;
 }
 
 .rdrDay.rdrStartEdge,
 .rdrDay.rdrEndEdge {
-  background-color: #ff5a5f !important;
-  color: #fff !important;
+  background-color: var(--tw-color-primary) !important;
+  color: var(--tw-color-on-primary) !important;
   font-weight: 600;
 }
 
 .rdrDay.rdrInRange {
-  background-color: rgba(255, 90, 95, 0.15) !important;
+  background-color: rgb(245 165 36 / 0.15) !important;
 }
 
 /* ===== Booking Summary ===== */
 .booking-summary {
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--tw-color-border);
   padding-top: 1rem;
   margin-bottom: 1rem;
 }
@@ -97,59 +108,59 @@
   justify-content: space-between;
   margin-bottom: 0.8rem;
   font-size: 0.9rem;
-  color: #555;
+  color: var(--tw-color-text-muted);
   align-items: center;
 }
 
 .summary-row.total {
   font-weight: 600;
   font-size: 1rem;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--tw-color-border);
   padding-top: 0.8rem;
   margin-top: 0.8rem;
-  color: #000;
+  color: var(--tw-color-text);
 }
 
 /* Messages */
 .booking-message {
   padding: 0.8rem;
-  border-radius: 8px;
+  border-radius: var(--tw-radius-sm);
   margin-bottom: 1rem;
   text-align: center;
   font-size: 0.85rem;
 }
 
 .booking-message.error {
-  background-color: #ffe6e6;
-  color: #c0392b;
+  background-color: var(--tw-color-danger-soft);
+  color: var(--tw-color-danger);
 }
 
 .booking-message.success {
-  background-color: #e6f7e6;
-  color: #27ae60;
+  background-color: var(--tw-color-success-soft);
+  color: var(--tw-color-success);
 }
 
 /* Button */
 .book-now-button {
   width: 100%;
   padding: 1rem;
-  background-color: #ff5a5f;
-  color: #fff;
+  background-color: var(--tw-color-primary);
+  color: var(--tw-color-on-primary);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--tw-radius-pill);
   font-weight: 600;
   cursor: pointer;
   font-size: 1rem;
-  transition: background-color 0.2s;
+  transition: background-color var(--tw-duration-base) var(--tw-ease-out);
   margin-top: 0.5rem;
 }
 
 .book-now-button:hover:not(:disabled) {
-  background-color: #e14e52;
+  background-color: var(--tw-color-primary-hover);
 }
 
 .book-now-button:disabled {
-  background-color: #ccc;
+  background-color: var(--tw-color-surface-alt);
   cursor: not-allowed;
 }
 
@@ -184,4 +195,13 @@
     height: 32px !important;
     font-size: 0.8rem;
   }
+}
+
+/* Selected range sits on amber: dark text (the library's white fails contrast on amber). */
+.rdrCalendarWrapper .rdrDay:not(.rdrDayPassive) .rdrInRange ~ .rdrDayNumber span,
+.rdrCalendarWrapper .rdrDay:not(.rdrDayPassive) .rdrStartEdge ~ .rdrDayNumber span,
+.rdrCalendarWrapper .rdrDay:not(.rdrDayPassive) .rdrEndEdge ~ .rdrDayNumber span,
+.rdrCalendarWrapper .rdrDay:not(.rdrDayPassive) .rdrSelected ~ .rdrDayNumber span {
+  color: var(--tw-color-on-primary);
+  font-weight: 600;
 }

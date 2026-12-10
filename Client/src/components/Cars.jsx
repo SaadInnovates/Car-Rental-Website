@@ -182,18 +182,12 @@ const Cars = () => {
           <div className="car-card-header">
             <div className="car-tags">
               {car.car_type === "Luxury" && (
-                <span
-                  className="tag luxury"
-                  style={{ backgroundColor: "#FFD700", color: "#000" }}
-                >
+                <span className="tag luxury">
                   Luxury
                 </span>
               )}
               {car.is_delivery_available && (
-                <span
-                  className="tag delivery"
-                  style={{ backgroundColor: "#4CAF50", color: "#fff" }}
-                >
+                <span className="tag delivery">
                   Delivery
                 </span>
               )}

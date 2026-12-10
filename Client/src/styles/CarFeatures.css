@@ -3,8 +3,8 @@
   width: 100%;
   margin: 0;
   padding: 1rem;
-  background: #fff;
-  border-radius: 10px;
+  background: var(--tw-color-surface);
+  border-radius: var(--tw-radius-md);
   overflow-x: hidden;
 }
 
@@ -12,10 +12,10 @@
   font-size: 1.3rem;
   font-weight: bold;
   margin-bottom: 1.2rem;
-  color: #333;
+  color: var(--tw-color-text);
   text-align: left;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--tw-color-border);
 }
 
 .feature-category {
@@ -25,9 +25,9 @@
 .feature-category h4 {
   font-size: 1.1rem;
   margin-bottom: 0.8rem;
-  color: #555;
+  color: var(--tw-color-text-muted);
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--tw-color-border);
 }
 
 .features-grid {
@@ -41,23 +41,23 @@
   flex-direction: column;
   align-items: center;
   padding: 0.9rem 0.5rem;
-  border-radius: 8px;
-  background-color: #f9f9f9;
+  border-radius: var(--tw-radius-sm);
+  background-color: var(--tw-color-bg);
   min-height: 80px;
   justify-content: center;
   text-align: center;
-  border: 1px solid #eee;
+  border: 1px solid var(--tw-color-border);
 }
 
 .feature-card i {
   font-size: 1.4rem;
   margin-bottom: 0.5rem;
-  color: #777;
+  color: var(--tw-color-text-muted);
 }
 
 .feature-card span {
   font-size: 0.8rem;
-  color: #444;
+  color: var(--tw-color-text);
   line-height: 1.2;
 }
 
@@ -68,39 +68,39 @@
 }
 
 .feature-card.active {
-  background-color: #e8f5e9;
-  border-color: #4caf50;
+  background-color: var(--tw-color-success-soft);
+  border-color: var(--tw-color-success);
 }
 
 .feature-card.active i {
-  color: #4caf50;
+  color: var(--tw-color-success);
 }
 
 .feature-card.inactive {
-  background-color: #f9f9f9;
+  background-color: var(--tw-color-bg);
   opacity: 0.6;
 }
 
 .feature-card.inactive i {
-  color: #bbb;
+  color: var(--tw-color-text-subtle);
 }
 
 .extra-info {
   margin-top: 1.5rem;
   padding-top: 1rem;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--tw-color-border);
   font-size: 0.9rem;
 }
 
 .extra-info h4 {
   font-size: 1rem;
   margin-bottom: 0.8rem;
-  color: #555;
+  color: var(--tw-color-text-muted);
 }
 
 .extra-info ul {
   padding-left: 1.2rem;
-  color: #666;
+  color: var(--tw-color-text-muted);
 }
 
 .extra-info ul li {
@@ -158,8 +158,8 @@
   width: 100%;
   margin: 0;
   padding: 1rem;
-  background: #fff;
-  border-radius: 10px;
+  background: var(--tw-color-surface);
+  border-radius: var(--tw-radius-md);
 
   /* Make the whole container scrollable horizontally */
   overflow-x: auto;

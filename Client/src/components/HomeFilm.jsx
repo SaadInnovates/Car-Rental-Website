@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { mountLetsScroll } from "../lib/letsScroll";
 import "../styles/HomeFilm.css";
 
+import { palette } from "../lib/palette";
 // The home page hero: a scroll-scrubbed film (one continuous camera move, six clips).
 // Desktop gets 16:9 clips, phones their own 9:16 versions; each poster is its clip's first
 // frame, so nothing jumps when a video takes over from it. Files live in public/film/.
@@ -13,8 +14,8 @@ const film = (name) => ({
   clipMobile: `/film/${name}-m.mp4`,
 });
 
-const AMBER = "#F5A524";
-const TEAL = "#2EC4B6";
+const AMBER = palette.primary;
+const TEAL = palette.accentBright;
 
 const SECTIONS = [
   {

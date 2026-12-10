@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import "../styles/AdminDashboard.css";
 
+import { palette } from "../lib/palette";
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const { user: loggedInUser, logout } = useContext(AuthContext);
@@ -208,22 +209,22 @@ const AdminDashboard = () => {
     {
       name: "Pending",
       value: bookings.filter((b) => b.status === "pending").length,
-      color: "#FFB020",
+      color: palette.primary,
     },
     // {
     //   name: "Approved",
     //   value: bookings.filter((b) => b.status === "approved").length,
-    //   color: "#14B8A6",
+    //   color: palette.accentBright,
     // },
     {
       name: "Cancelled",
       value: bookings.filter((b) => b.status === "cancelled").length,
-      color: "#EF4444",
+      color: palette.danger,
     },
     {
       name: "Completed",
       value: bookings.filter((b) => b.status === "completed").length,
-      color: "#6366F1",
+      color: palette.accent,
     },
   ];
 
@@ -287,17 +288,17 @@ const AdminDashboard = () => {
     {
       name: "Users",
       value: users.filter((u) => u.role === "user").length,
-      color: "#6366F1",
+      color: palette.accent,
     },
     {
       name: "Hosts",
       value: users.filter((u) => u.role === "host").length,
-      color: "#10B981",
+      color: palette.inverseAlt,
     },
     {
       name: "Admins",
       value: users.filter((u) => u.role === "admin").length,
-      color: "#F59E0B",
+      color: palette.primary,
     },
   ];
 
@@ -533,7 +534,7 @@ const AdminDashboard = () => {
                         `${name}: ${(percent * 100).toFixed(0)}%`
                       }
                       outerRadius={100}
-                      fill="#8884d8"
+                      fill={palette.primary}
                       dataKey="value"
                     >
                       {userRoleDistribution.map((entry, index) => (

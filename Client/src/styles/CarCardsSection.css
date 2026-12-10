@@ -1,12 +1,8 @@
-/* --- Variables --- */
-:root {
-  --card-radius: 12px;
-  --transition-smooth: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
+
 
 .car-cards-section {
   padding: 80px 0;
-  background: #ffffff;
+  background: var(--tw-color-surface);
 }
 
 .section-header {
@@ -34,20 +30,20 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--tw-color-border);
   background: white;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: var(--transition-smooth);
-  color: var(--text-dark);
+  transition: all var(--tw-duration-base) var(--tw-ease-out);
+  color: var(--tw-color-text);
 }
 
 .nav-btn:hover {
-  background: var(--text-dark);
+  background: var(--tw-color-text);
   color: white;
-  border-color: var(--text-dark);
+  border-color: var(--tw-color-text);
   transform: scale(1.05);
 }
 
@@ -73,15 +69,15 @@
   scroll-snap-align: start;
   background: transparent; /* Remove heavy background */
   border: none; /* Remove border for a cleaner look */
-  border-radius: var(--card-radius);
-  transition: var(--transition-smooth);
+  border-radius: var(--tw-radius-md);
+  transition: all var(--tw-duration-base) var(--tw-ease-out);
 }
 
 .car-image {
   width: 100%;
   aspect-ratio: 16 / 10; /* Modern photographic ratio */
   overflow: hidden;
-  border-radius: var(--card-radius);
+  border-radius: var(--tw-radius-md);
   margin-bottom: 15px;
 }
 
@@ -103,7 +99,7 @@
 .car-name {
   font-size: 1.15rem;
   font-weight: 700;
-  color: var(--text-dark);
+  color: var(--tw-color-text);
   margin-bottom: 4px;
 }
 
@@ -112,17 +108,17 @@
   align-items: center;
   gap: 6px;
   font-size: 0.9rem;
-  color: var(--text-muted);
+  color: var(--tw-color-text-muted);
   margin-bottom: 8px;
 }
 
 .rating {
   font-weight: 700;
-  color: var(--text-dark);
+  color: var(--tw-color-text);
 }
 
 .rating i {
-  color: var(--primary-color);
+  color: var(--tw-color-text);
   font-size: 0.8rem;
 }
 
@@ -139,17 +135,17 @@
 }
 
 .per-day {
-  color: var(--text-muted);
+  color: var(--tw-color-text-muted);
   font-weight: 400;
   font-size: 0.9rem;
 }
 
 /* --- Badge for New Listings --- */
 .new-listing {
-  background: #e8f5e9;
-  color: #2e7d32;
+  background: var(--tw-color-success-soft);
+  color: var(--tw-color-success);
   padding: 4px 10px;
-  border-radius: 4px;
+  border-radius: var(--tw-radius-sm);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;

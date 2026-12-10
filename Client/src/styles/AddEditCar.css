@@ -6,32 +6,32 @@
   gap: 1rem;
   margin-bottom: 1.5rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--tw-color-border);
 }
 
 .back-button {
   background: none;
   border: none;
-  color: #6366f1;
+  color: var(--tw-color-accent);
   cursor: pointer;
   font-size: 0.9rem;
   padding: 0.5rem;
-  border-radius: 4px;
-  transition: background-color 0.2s;
+  border-radius: var(--tw-radius-sm);
+  transition: background-color var(--tw-duration-base) var(--tw-ease-out);
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
 .back-button:hover {
-  background-color: #f3f4f6;
+  background-color: var(--tw-color-surface-alt);
 }
 
 .admin-badge {
-  background-color: #ef4444;
+  background-color: var(--tw-color-danger);
   color: white;
   padding: 0.25rem 0.75rem;
-  border-radius: 20px;
+  border-radius: var(--tw-radius-lg);
   font-size: 0.8rem;
   font-weight: 600;
   margin-left: auto;
@@ -44,17 +44,17 @@
 }
 
 .btn-finish {
-  background-color: #10b981;
+  background-color: var(--tw-color-success);
   color: white;
   border: none;
   padding: 0.5rem 1rem;
-  border-radius: 6px;
+  border-radius: var(--tw-radius-pill);
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: 500;
-  transition: background-color 0.2s;
+  transition: background-color var(--tw-duration-base) var(--tw-ease-out);
 }
 
 .btn-finish:hover {
-  background-color: #059669;
+  background-color: var(--tw-color-success);
 }

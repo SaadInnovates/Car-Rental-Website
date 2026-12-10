@@ -1,33 +1,16 @@
-/* ================= THEME ================= */
-:root {
-  --bg: #a5a5b8;
-  --card: #ffffff;
-  --border: #dedfe1;
 
-  --text: #0b0b0c;
-  --muted: #6b7280;
-
-  --accent: #111827;
-
-  --success: #16a34a;
-  --danger: #dc2626;
-  --info: #2563eb;
-
-  --radius: 16px;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-}
 
 /* ================= GLOBAL ================= */
 body {
-  background: var(--bg);
-  color: var(--text);
+  background: var(--tw-color-bg);
+  color: var(--tw-color-text);
 }
 
 .loading {
   text-align: center;
   padding: 4rem;
   font-size: 1.1rem;
-  color: var(--muted);
+  color: var(--tw-color-text-muted);
 }
 
 /* ================= DASHBOARD ================= */
@@ -42,12 +25,12 @@ body {
 
 /* ================= SIDEBAR ================= */
 .profile-sidebar {
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  background: var(--tw-color-surface);
+  border-radius: var(--tw-radius-lg);
+  box-shadow: var(--tw-shadow-md);
   padding: 2.2rem 1.5rem;
   text-align: center;
-  border: 1px solid var(--border);
+  border: 1px solid var(--tw-color-border);
 }
 
 .profile-avatar {
@@ -55,7 +38,7 @@ body {
   height: 120px;
   border-radius: 50%;
   object-fit: cover;
-  border: 4px solid #111827;
+  border: 4px solid var(--tw-color-text);
   margin-bottom: 1rem;
 }
 
@@ -66,65 +49,65 @@ body {
 
 .profile-sidebar p {
   font-size: 0.9rem;
-  color: var(--muted);
+  color: var(--tw-color-text-muted);
   margin-bottom: 1.6rem;
 }
 
 .profile-sidebar input[type="file"] {
   width: 100%;
   margin-bottom: 1rem;
-  color: var(--muted);
+  color: var(--tw-color-text-muted);
 }
 
 /* ================= BUTTONS ================= */
 .btn {
   width: 100%;
   padding: 0.75rem 1rem;
-  border-radius: 12px;
+  border-radius: var(--tw-radius-pill);
   font-weight: 600;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: all var(--tw-duration-base) var(--tw-ease-out);
   margin-top: 0.6rem;
 }
 
 .btn.secondary {
-  background: #ffffff;
-  border: 1px solid var(--border);
-  color: var(--text);
+  background: var(--tw-color-surface);
+  border: 1px solid var(--tw-color-border);
+  color: var(--tw-color-text);
 }
 
 .btn.secondary:hover {
-  background: #f3f4f6;
+  background: var(--tw-color-surface-alt);
 }
 
 .btn.primary {
-  background: #111827;
-  color: #ffffff;
+  background: var(--tw-color-inverse);
+  color: var(--tw-color-white);
 }
 
 .btn.primary:hover {
-  background: #1c2538;
-  color: #ffffff;
+  background: var(--tw-color-inverse);
+  color: var(--tw-color-white);
 }
 
 .btn.danger {
-  background: #ffffff;
-  color: var(--danger);
-  border: 1px solid #fecaca;
+  background: var(--tw-color-surface);
+  color: var(--tw-color-danger);
+  border: 1px solid var(--tw-color-danger-soft);
 }
 
 .btn.danger:hover {
-  background: #fef2f2;
+  background: var(--tw-color-danger-soft);
 }
 
 /* ================= PROFILE FORM ================= */
 .profile-form-card {
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  background: var(--tw-color-surface);
+  border-radius: var(--tw-radius-lg);
+  box-shadow: var(--tw-shadow-md);
   padding: 2.2rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--tw-color-border);
 }
 
 .profile-form-card h3 {
@@ -145,38 +128,38 @@ body {
 label {
   display: block;
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--tw-color-text-muted);
   margin-bottom: 0.4rem;
 }
 
 input {
   width: 100%;
   padding: 0.75rem 0.8rem;
-  border-radius: 12px;
-  background: #ffffff;
-  border: 1px solid var(--border);
-  color: var(--text);
+  border-radius: var(--tw-radius-md);
+  background: var(--tw-color-surface);
+  border: 1px solid var(--tw-color-border);
+  color: var(--tw-color-text);
   font-size: 0.95rem;
 }
 
 input:focus {
   outline: none;
-  border-color: #111827;
-  box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.12);
+  border-color: var(--tw-color-text);
+  box-shadow: 0 0 0 2px rgb(14 17 22 / 0.12);
 }
 
 input:disabled {
-  background: #f9fafb;
+  background: var(--tw-color-bg);
 }
 
 /* ================= RENTAL HISTORY ================= */
 .profile-history {
   grid-column: 1 / -1;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  background: var(--tw-color-surface);
+  border-radius: var(--tw-radius-lg);
+  box-shadow: var(--tw-shadow-md);
   padding: 2.2rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--tw-color-border);
 }
 
 .profile-history h3 {
@@ -188,15 +171,15 @@ input:disabled {
   justify-content: space-between;
   align-items: center;
   padding: 1.3rem;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: #ffffff;
+  border-radius: var(--tw-radius-md);
+  border: 1px solid var(--tw-color-border);
+  background: var(--tw-color-surface);
   margin-bottom: 1rem;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  transition: box-shadow var(--tw-duration-base) var(--tw-ease-out), transform var(--tw-duration-base) var(--tw-ease-out);
 }
 
 .history-item:hover {
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--tw-shadow-lg);
   transform: translateY(-2px);
 }
 
@@ -206,7 +189,7 @@ input:disabled {
 
 .history-item p {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--tw-color-text-muted);
 }
 
 /* ================= STATUS ================= */
@@ -214,7 +197,7 @@ input:disabled {
   margin-top: 0.5rem;
   display: inline-block;
   padding: 0.3rem 0.75rem;
-  border-radius: 999px;
+  border-radius: var(--tw-radius-pill);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -222,22 +205,22 @@ input:disabled {
 }
 
 .status.confirmed {
-  background: #dcfce7;
-  color: var(--success);
+  background: var(--tw-color-success-soft);
+  color: var(--tw-color-success);
 }
 
 .status.pending {
-  background: #dbeafe;
-  color: var(--info);
+  background: var(--tw-color-primary-soft);
+  color: var(--tw-color-warning);
 }
 
 .status.cancelled {
-  background: #fee2e2;
-  color: var(--danger);
+  background: var(--tw-color-danger-soft);
+  color: var(--tw-color-danger);
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--tw-color-text-muted);
 }
 
 /* ================= RESPONSIVE ================= */

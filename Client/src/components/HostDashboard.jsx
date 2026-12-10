@@ -19,6 +19,7 @@ import "../styles/HostDashboard.css";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 
+import { palette } from "../lib/palette";
 /** 'YYYY-MM-DD' ↔ local Date (avoids the UTC off-by-one of new Date('YYYY-MM-DD')). */
 const parseDay = (s) => {
   const [y, m, d] = s.split("-").map(Number);
@@ -143,7 +144,7 @@ const HostDashboard = () => {
       {
         label: "Monthly Earnings ($)",
         data: monthlyEarnings.map((m) => Number(m.total)),
-        backgroundColor: "#007bff",
+        backgroundColor: palette.primary,
       },
     ],
   };

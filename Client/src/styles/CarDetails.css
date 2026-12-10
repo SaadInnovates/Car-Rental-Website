@@ -2,7 +2,7 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 1rem;
-  font-family: "Inter", sans-serif;
+  font-family: var(--tw-font-sans);
 }
 
 .car-header {
@@ -12,7 +12,7 @@
 .car-title {
   font-size: 2rem;
   font-weight: 700;
-  color: #222;
+  color: var(--tw-color-text);
 }
 
 .car-subtitle {
@@ -20,7 +20,7 @@
   flex-wrap: wrap;
   gap: 1rem;
   font-size: 0.95rem;
-  color: #555;
+  color: var(--tw-color-text-muted);
   margin-top: 0.5rem;
 }
 
@@ -31,7 +31,7 @@
 }
 
 .car-rating {
-  color: #ff5a5f;
+  color: var(--tw-color-text);
   font-weight: 600;
 }
 
@@ -57,18 +57,18 @@
 
 .tab-btn {
   padding: 0.5rem 1rem;
-  background: #f5f5f5;
+  background: var(--tw-color-bg);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--tw-radius-pill);
   cursor: pointer;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: all var(--tw-duration-base) var(--tw-ease-out);
   white-space: nowrap;
 }
 
 .tab-btn.active {
-  background: #ff5a5f;
-  color: #fff;
+  background: var(--tw-color-inverse);
+  color: var(--tw-color-on-inverse);
 }
 
 /* RIGHT COLUMN */
@@ -83,17 +83,18 @@
 .support-button {
   margin-top: 1rem;
   padding: 0.8rem;
-  background-color: #ff5a5f;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
+  background-color: transparent;
+  color: var(--tw-color-text);
+  border: 1px solid var(--tw-color-border-strong);
+  border-radius: var(--tw-radius-pill);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: background-color var(--tw-duration-fast) var(--tw-ease-out), border-color var(--tw-duration-fast) var(--tw-ease-out);
 }
 
 .support-button:hover {
-  background-color: #e14e52;
+  background-color: var(--tw-color-surface);
+  border-color: var(--tw-color-text);
 }
 
 /* Responsive layout */
@@ -126,8 +127,8 @@
 .spinner {
   width: 50px;
   height: 50px;
-  border: 5px solid #eee;
-  border-top-color: #ff5a5f;
+  border: 5px solid var(--tw-color-border);
+  border-top-color: var(--tw-color-primary);
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin-bottom: 1rem;
