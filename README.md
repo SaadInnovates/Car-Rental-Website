@@ -22,20 +22,15 @@ A peer-to-peer car rental marketplace. People rent cars from owners in their own
 
 ## Product video
 
-<table>
-  <tr>
-    <td width="68%" align="center">
-      <a href="docs/media/demo-90s.mp4?raw=true"><img src="docs/media/demo-90s-poster.jpg" alt="Play the 90-second AutoInnovates product video"></a>
-      <br><sub><b>90-second walkthrough</b> (16:9): finding a car, booking, hosting and the admin side</sub>
-    </td>
-    <td width="32%" align="center">
-      <a href="docs/media/demo-30s-vertical.mp4?raw=true"><img src="docs/media/demo-30s-poster.jpg" alt="Play the 30-second phone cut of the product video" width="220"></a>
-      <br><sub><b>30-second phone cut</b> (9:16)</sub>
-    </td>
-  </tr>
-</table>
+**90-second walkthrough**: finding a car, booking, hosting and the admin side.
 
-Click a poster to play the video. Everything shown in the video and on this page is the live site running on demo data: the people, cars, trips and reviews are made up.
+https://github.com/user-attachments/assets/9fc6a00c-4339-429a-a3be-cc6da505e871
+
+**30-second phone cut** (9:16).
+
+https://github.com/user-attachments/assets/518023a9-d12d-4e9f-9a5c-1c468b10307e
+
+Everything shown in the video and on this page is the live site running on demo data: the people, cars, trips and reviews are made up.
 
 ## What it does
 
