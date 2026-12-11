@@ -126,6 +126,14 @@
     --bs-focus-ring-color: rgb(245 165 36 / 0.35);
   }
 
+  /* Nothing may widen the page. Mobile Chrome sized its layout viewport to the full width of the
+     "Top-rated cars" row (3556px on a 390px phone) even though the row scrolls inside its own list,
+     so the whole home page rendered zoomed in. `clip` keeps sticky and fixed positioning working. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--tw-font-sans);
     color: var(--tw-color-text);

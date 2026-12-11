@@ -32,6 +32,9 @@ describe("maintenance job", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(sentMail.find((m) => m.to === ali.email && /expired/i.test(m.subject))).toBeDefined();
     expect((await act(host, stale, "approve").expect(409)).body.error.code).toBe("INVALID_BOOKING_STATE");
+    // the trips page's "Expired" tab filters by it
+    const mine = await api().get("/api/v1/me/bookings?status=expired").set("Authorization", ali.auth).expect(200);
+    expect(mine.body.data.map((b) => b.id)).toEqual([stale.id]);
     const dash = await api().get("/api/v1/host/dashboard").set("Authorization", host.auth).expect(200);
     expect(dash.body.data.stats.pending_requests).toBe(1);
   });

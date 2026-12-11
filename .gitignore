@@ -32,3 +32,6 @@ Server/.test-uploads/
 
 # lets-scroll working files (renders, extracted frames). Final encoded assets are copied elsewhere.
 scroll-work/
+
+# Local screenshots of the live site (large; not part of the code)
+screenshots/

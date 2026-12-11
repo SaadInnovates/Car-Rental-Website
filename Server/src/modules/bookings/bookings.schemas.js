@@ -2,7 +2,8 @@ import { z } from "zod";
 import { idParam, isoDate } from "../../middleware/validate.js";
 import { paginationQuery } from "../../lib/pagination.js";
 
-const status = z.enum(["pending", "approved", "rejected", "cancelled", "completed"]);
+// Every booking_status value, so each tab ("Expired" too) can filter by it.
+const status = z.enum(["pending", "approved", "rejected", "cancelled", "completed", "expired"]);
 
 export const bookingsSchemas = {
   create: { body: z.object({ car_id: idParam, start_date: isoDate, end_date: isoDate }) },
