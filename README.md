@@ -1,12 +1,143 @@
-# AutoInnovates — Car Rental Marketplace
+<div align="center">
 
-Renters find and book cars listed by local hosts; hosts manage listings, availability and booking requests; admins moderate users, listings, bookings and support.
+# AutoInnovates
 
-- **Client**: React 19 + Vite SPA, and
-- **API**: Node 22 + Express 5 + Drizzle ORM, both deployed as one **Vercel** project with two services (the API runs as a Vercel Function at `/api`)
-- **Database**: PostgreSQL on **Supabase**
-- **Images**: **Cloudinary**
-- **Optional**: Redis (cache + shared rate limits), Stripe Checkout (card payments), Sentry (error tracking)
+**Rent the car next door.**
+
+A peer-to-peer car rental marketplace. People rent cars from owners in their own city, and owners earn from cars that would otherwise sit parked.
+
+[**Live site**](https://autoinnovates.vercel.app) · [Product video](#product-video) · [Features](#what-it-does) · [Run it locally](#run-it-locally) · [Architecture](docs/ARCHITECTURE.md)
+
+![React 19](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![Vite 7](https://img.shields.io/badge/Vite-7-646cff?logo=vite&logoColor=white)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8?logo=tailwindcss&logoColor=white)
+![Node 22](https://img.shields.io/badge/Node-22-5fa04e?logo=nodedotjs&logoColor=white)
+![Express 5](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791?logo=postgresql&logoColor=white)
+![Deployed on Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)
+
+<img src="docs/media/demo-teaser.gif" alt="Opening of the AutoInnovates product video: a city at sunrise and the line Rent the car next door" width="720">
+
+</div>
+
+## Product video
+
+<table>
+  <tr>
+    <td width="68%" align="center">
+      <a href="docs/media/demo-90s.mp4?raw=true"><img src="docs/media/demo-90s-poster.jpg" alt="Play the 90-second AutoInnovates product video"></a>
+      <br><sub><b>90-second walkthrough</b> (16:9): finding a car, booking, hosting and the admin side</sub>
+    </td>
+    <td width="32%" align="center">
+      <a href="docs/media/demo-30s-vertical.mp4?raw=true"><img src="docs/media/demo-30s-poster.jpg" alt="Play the 30-second phone cut of the product video" width="220"></a>
+      <br><sub><b>30-second phone cut</b> (9:16)</sub>
+    </td>
+  </tr>
+</table>
+
+Click a poster to play the video. Everything shown in the video and on this page is the live site running on demo data: the people, cars, trips and reviews are made up.
+
+## What it does
+
+Most cars stand still for most of the day. AutoInnovates lets their owners list them, and lets people nearby rent them by the day, with the owner approving every booking. Three kinds of accounts share one site.
+
+### For renters
+
+![The home page: a full-screen film of a city at sunrise with the headline Rent the car next door](docs/media/home.jpg)
+
+- **Search by city and dates.** Only cars that are free on those days show up. Narrow it down by type, brand or price range, search by name, and sort by price, rating or newest.
+- **See the car properly first.** Every listing has real photos, the owner's name, the full feature list and reviews from people who finished a trip in it.
+- **Request to book.** Pick the days and send a request. Nothing is charged until the host says yes.
+- **Pay by card or in cash at pickup.** Card payments go through Stripe Checkout; cash bookings are marked paid by the host when the keys change hands.
+- **Keep track of every trip.** Tabs for requested, upcoming, completed, cancelled, declined and expired trips, with an invoice for each one.
+- **Review the car** after a completed trip, and open a support request any time.
+
+<table>
+  <tr>
+    <td><img src="docs/media/browse-cars.jpg" alt="Browse cars page with search, type chips, filters and a grid of cars"></td>
+    <td><img src="docs/media/car-page.jpg" alt="Car page with photos, host, price per day and the date picker"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Browse and search</sub></td>
+    <td align="center"><sub>Car page with dates chosen</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/media/trips.jpg" alt="Your trips page with status tabs and trip cards"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Your trips, grouped by status</sub></td>
+  </tr>
+</table>
+
+### For hosts
+
+- **List a car in minutes**: photos, specs, features, city and a daily price.
+- **Approve every renter yourself.** Requests come with the dates and the total. Approving one declines any other request for the same days, so a car is never double-booked.
+- **Block the days you need the car**, or pause the listing altogether.
+- **See what the car earns**: totals up front and a month-by-month chart for the last year.
+
+<table>
+  <tr>
+    <td><img src="docs/media/host-dashboard.jpg" alt="Hosting dashboard with requests waiting, upcoming and completed trips, total earned and Approve and Decline buttons"></td>
+    <td><img src="docs/media/host-block-dates.jpg" alt="Block dates calendar for a Mercedes-Benz C 200"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Requests and stats</sub></td>
+    <td align="center"><sub>Blocking dates</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/media/host-earnings.jpg" alt="Bar chart of a host's earnings by month over the last 12 months" width="720"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Earnings by month</sub></td>
+  </tr>
+</table>
+
+### For admins
+
+- **One overview of the platform**: people, cars, bookings and revenue, with bookings broken down by status and people by role.
+- **Moderate everything**: change a person's role or remove their account, pause or edit any listing, cancel bookings, and filter bookings by every status.
+- **Answer support requests** in a threaded conversation; the renter or host gets an email for each reply.
+- **Export** totals and the latest users and bookings as CSV.
+
+![Admin overview with totals for people, cars, bookings and revenue, plus bookings by status and people by role](docs/media/admin-overview.jpg)
+
+<table>
+  <tr>
+    <td><img src="docs/media/admin-bookings.jpg" alt="Admin bookings table with status filters"></td>
+    <td><img src="docs/media/admin-support.jpg" alt="Admin answering a support request"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Every booking, filterable by status</sub></td>
+    <td align="center"><sub>Answering a support request</sub></td>
+  </tr>
+</table>
+
+### On a phone
+
+Every page is built for small screens first: a slide-out menu, a sticky price bar on the car page, and dashboards that stack into one column.
+
+![The home page, a car page and the hosting dashboard on a phone](docs/media/mobile.jpg)
+
+## Under the hood
+
+| | |
+|---|---|
+| **Site** | React 19 single-page app, built with Vite 7 and styled with Tailwind CSS 4 |
+| **API** | Node 22 and Express 5, REST under `/api/v1`, request validation with Zod, an OpenAPI reference at `/api/v1/docs` |
+| **Database** | PostgreSQL on Supabase, schema and migrations with Drizzle ORM |
+| **Images** | Uploaded through the API, resized, and served from Cloudinary's CDN |
+| **Payments** | Stripe Checkout with signed webhooks, or cash at pickup |
+| **Email** | Verification, password reset, booking and support emails over SMTP |
+| **Hosting** | One Vercel project with two services: the site, and the API as a Vercel Function, on the same domain |
+| **Optional** | Redis for a shared cache and rate limits, Sentry for error tracking |
+
+A few things worth knowing:
+
+- **No double bookings.** Overlapping bookings are rejected inside the database, so two renters who request the same days at the same moment can't both get the car.
+- **Sessions in httpOnly cookies.** The site and the API share one domain, so the session cookie is first-party and there is no CORS to configure.
+- **Housekeeping on a schedule.** A daily Vercel Cron Job expires requests a host never answered and clears used email tokens.
+- **Tested against a real database.** 60 API tests run on Postgres, covering sign-in and sessions, permissions, booking races, cash and card payments, caching, image processing and the scheduled jobs. CI runs lint, the tests and the site build on every push.
 
 How the code is organized and why: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
