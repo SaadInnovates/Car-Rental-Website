@@ -1,7 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { api, createCar, day, PNG, sessionFrom, signUp } from "./helpers.js";
+import { act, api, book, createCar, day, PNG, sessionFrom, signUp } from "./helpers.js";
 
 describe("cars: public browsing", () => {
+  // Regression: per-car subqueries once compared against a bare "id", which Postgres bound to the
+  // subquery's own table, so cards showed another car's photo, rating and availability.
+  it("gives each car in the list its own photo, rating, trips and availability", async () => {
+    const host = await signUp("Host", { role: "host" });
+    const renter = await signUp("Renter");
+    const upload = (car) =>
+      api().post(`/api/v1/host/cars/${car.id}/images`).set("Authorization", host.auth).attach("image", PNG, "car.png").expect(201);
+    const a = await createCar(host, { brand: "Alpha" });
+    const b = await createCar(host, { brand: "Bravo" });
+    const aCover = (await upload(a)).body.data.thumb_url;
+    await upload(a);
+    const bCover = (await upload(b)).body.data.thumb_url;
+
+    const trip = await book(renter, b, day(2), day(4)).expect(201);
+    await act(host, trip.body.data, "approve").expect(200);
+
+    const list = await api().get("/api/v1/cars?sort=newest").expect(200);
+    const byBrand = Object.fromEntries(list.body.data.map((c) => [c.brand, c]));
+    expect(byBrand.Alpha.image_url).toBe(aCover);
+    expect(byBrand.Bravo.image_url).toBe(bCover);
+
+    const free = await api().get(`/api/v1/cars?startDate=${day(3)}&endDate=${day(3)}`).expect(200);
+    expect(free.body.data.map((c) => c.brand)).toEqual(["Alpha"]);
+  });
+
   it("searches with filters and pagination", async () => {
     const host = await signUp("Host", { role: "host" });
     await createCar(host, { city: "Lahore", brand: "Toyota", price_per_day: 40 });

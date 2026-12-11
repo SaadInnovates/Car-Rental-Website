@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db/client.js";
+import { qualified } from "../../lib/sql.js";
 import { bookings, cars, carImages, payments, users } from "../../db/schema.js";
 
 const host = alias(users, "host");
@@ -30,7 +31,7 @@ const listColumns = {
   payment_method: payments.method,
   payment_status: payments.status,
   paid_at: payments.paid_at,
-  cover_key: sql`(select coalesce(ci.thumb_key, ci.storage_key) from ${carImages} ci where ci.car_id = ${bookings.car_id} order by ci.position, ci.id limit 1)`,
+  cover_key: sql`(select coalesce(ci.thumb_key, ci.storage_key) from ${carImages} ci where ci.car_id = ${qualified(bookings.car_id)} order by ci.position, ci.id limit 1)`,
 };
 
 const baseQuery = (tx, columns = listColumns) =>

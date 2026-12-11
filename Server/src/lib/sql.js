@@ -1,3 +1,12 @@
+import { sql } from "drizzle-orm";
+
+/**
+ * A column written as "table"."column". Use it for the outer column in a correlated subquery:
+ * Drizzle writes ${cars.id} as a bare "id" in single-table queries, and inside
+ * `select … from car_images ci where ci.car_id = "id"` Postgres binds that to ci.id instead.
+ */
+export const qualified = (column) => sql`${column.table}.${sql.identifier(column.name)}`;
+
 /** Escape LIKE/ILIKE wildcards so user input matches literally. */
 export const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 export const contains = (s) => `%${likeEscape(s)}%`;

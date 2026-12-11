@@ -1,17 +1,19 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, getTableColumns } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { cars, carImages, carBlockedDates, bookings, reviews, users } from "../../db/schema.js";
-import { contains } from "../../lib/sql.js";
+import { contains, qualified } from "../../lib/sql.js";
+
+const carId = qualified(cars.id);
 
 /* Aggregates computed per car with correlated subqueries (indexed, no N+1, no GROUP BY fan-out). */
-const ratingExpr = sql`coalesce((select round(avg(r.rating)::numeric, 1) from ${reviews} r where r.car_id = ${cars.id}), 0)`;
+const ratingExpr = sql`coalesce((select round(avg(r.rating)::numeric, 1) from ${reviews} r where r.car_id = ${carId}), 0)`;
 const aggregates = {
   rating: ratingExpr.mapWith(Number),
-  review_count: sql`(select count(*) from ${reviews} r where r.car_id = ${cars.id})`.mapWith(Number),
+  review_count: sql`(select count(*) from ${reviews} r where r.car_id = ${carId})`.mapWith(Number),
   total_trips:
-    sql`(select count(*) from ${bookings} b where b.car_id = ${cars.id} and b.status = 'completed')`.mapWith(Number),
+    sql`(select count(*) from ${bookings} b where b.car_id = ${carId} and b.status = 'completed')`.mapWith(Number),
   // Cards show the thumbnail when there is one.
-  cover_key: sql`(select coalesce(ci.thumb_key, ci.storage_key) from ${carImages} ci where ci.car_id = ${cars.id} order by ci.position, ci.id limit 1)`,
+  cover_key: sql`(select coalesce(ci.thumb_key, ci.storage_key) from ${carImages} ci where ci.car_id = ${carId} order by ci.position, ci.id limit 1)`,
 };
 
 /**
@@ -22,10 +24,10 @@ const live = isNull(cars.deleted_at);
 
 /** Car is free on [start, end]: no approved/completed booking and no blocked day in the range. */
 export const freeBetween = (start, end) => sql`
-  not exists (select 1 from ${bookings} b where b.car_id = ${cars.id}
+  not exists (select 1 from ${bookings} b where b.car_id = ${carId}
               and b.status in ('approved', 'completed')
               and b.start_date <= ${end} and b.end_date >= ${start})
-  and not exists (select 1 from ${carBlockedDates} d where d.car_id = ${cars.id}
+  and not exists (select 1 from ${carBlockedDates} d where d.car_id = ${carId}
               and d.date between ${start} and ${end})`;
 
 function searchWhere(f) {

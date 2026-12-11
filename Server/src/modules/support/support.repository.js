@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
+import { qualified } from "../../lib/sql.js";
 import { supportTickets, ticketReplies, users } from "../../db/schema.js";
 
 const ticketColumns = {
@@ -12,7 +13,7 @@ const ticketColumns = {
   updated_at: supportTickets.updated_at,
   user_name: users.name,
   user_email: users.email,
-  reply_count: sql`(select count(*) from ${ticketReplies} r where r.ticket_id = ${supportTickets.id})`.mapWith(Number),
+  reply_count: sql`(select count(*) from ${ticketReplies} r where r.ticket_id = ${qualified(supportTickets.id)})`.mapWith(Number),
 };
 
 export const supportRepository = {

@@ -61,11 +61,12 @@ Commit the generated SQL. Never edit a migration that has already been deployed.
 Do these in order; each step needs a value from the previous one.
 
 ### 1. Supabase (database)
-1. Create a project in the region closest to your users.
+1. Create a project in the region closest to your users. The API runs in the Vercel region named in `vercel.json` (`regions`, now `sin1` Singapore); keep the two close, since every query crosses that distance.
 2. **Connect → Session pooler**: copy the URI. This is `DATABASE_URL`. (Supabase's direct connection is IPv6-only, so use the pooler. The transaction pooler on port 6543 also works.)
 3. Optional, for full TLS verification: **Settings → Database → SSL** → download the CA certificate; its text is `DB_SSL_CA`.
 4. Apply the schema from your machine: `DATABASE_URL='<pooler uri>' npm run db:migrate` in `Server/`.
 5. Create the first admin the same way: `DATABASE_URL='<pooler uri>' ADMIN_PASSWORD='…' npm run db:seed:admin -- you@domain.com "Your Name"`.
+6. Optional, for demos and screenshots: `DEMO_PASSWORD='…' node scripts/seed-demo.js --images <photo folder> --yes` in `Server/` adds hosts, renters, cars with photos, bookings in every state, reviews and support requests (all `@example.com`; `--reset` replaces them). Photo sources are listed in `scripts/demo-photo-credits.json`.
 
 ### 2. Cloudinary (images)
 1. Sign up at cloudinary.com (the free plan needs no card).
