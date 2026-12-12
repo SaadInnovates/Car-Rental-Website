@@ -39,7 +39,7 @@
        onPast: past => …,                 // optional: called when scrolling past / back into the film
        ease: 0.18,          // optional: share of the gap to the scroll position the video closes per frame
        lookahead: 1.6,      // optional: viewport heights ahead of a clip at which it starts loading
-       preloadAll: false,   // optional: after each clip loads, fetch the next one in order
+       preloadAll: false,   // optional: keep fetching clips beyond the lookahead, nearest first, one at a time
 
    MOBILE (the clipMobile/connectorsMobile variants are the opt-in mobile version;
    the rest of the phone handling below is always on)
@@ -162,7 +162,7 @@ export function mountLetsScroll(container, config) {
     if (poster) img.src = poster;
     scene.appendChild(img); stage.appendChild(scene);
     s.el = scene; s.img = img; s.video = null; s.hasClip = false;
-    s.loading = false; s.ready = false; s.cur = 0; s.target = 0; s.visible = false;
+    s.fails = 0; s.ready = false; s.cur = 0; s.target = 0; s.visible = false;
   });
 
   // per-section copy / route / nav
@@ -215,14 +215,41 @@ export function mountLetsScroll(container, config) {
     window.scrollTo({ top: seg.start + (seg.end - seg.start) * 0.5, behavior: reduce ? 'auto' : 'smooth' });
   }
 
-  function loadClip(s) {
+  // Clips download one at a time, the one nearest the visitor first. Fetching them all at
+  // once splits a slow connection six ways, so a visitor who scrolls straight to the end
+  // waits for every clip before the last one plays. When the visitor jumps to a scene
+  // whose clip isn't here yet, a clip being fetched ahead of time is dropped for it.
+  let inflight = null;   // { s, ctrl } for the clip being downloaded
+  const distTo = (s, y) => (y < s.start ? s.start - y : y > s.end ? y - s.end : 0);
+
+  function pump() {
     // Under prefers-reduced-motion we never load the clips at all — the stills stay up
     // and simply cross-dissolve as you scroll. No scrubbed video motion, no decode cost.
-    if (reduce || s.loading || !s.clip) return;
-    s.loading = true;
+    if (!alive || reduce) return;
+    const y = window.scrollY || window.pageYOffset;
+    const near = s => distTo(s, y) < LOOKAHEAD * vh;
+    let best = null;
+    for (const s of SEGMENTS) {
+      if (!s.clip || s.hasClip || (inflight && inflight.s === s) || s.fails >= 3) continue;
+      if (!config.preloadAll && !near(s)) continue;
+      if (!best || distTo(s, y) < distTo(best, y)) best = s;
+    }
+    if (!best) return;
+    if (inflight) {
+      if (near(inflight.s) || !near(best)) return;
+      inflight.ctrl.abort();
+      inflight = null;
+    }
+    loadClip(best);
+  }
+
+  function loadClip(s) {
+    const ctrl = new AbortController();
+    const job = { s, ctrl };
+    inflight = job;
     // Serve the lighter mobile encode on phones when one was provided.
     const url = (isMobile() && s.clipM) ? s.clipM : s.clip;
-    fetch(url).then(r => r.ok ? r.blob() : Promise.reject(new Error('404')))
+    fetch(url, { signal: ctrl.signal }).then(r => r.ok ? r.blob() : Promise.reject(new Error('404')))
       .then(blob => {
         const v = document.createElement('video');
         v.className = 'sw-scene__video';
@@ -237,8 +264,9 @@ export function mountLetsScroll(container, config) {
         v.addEventListener('seeked', () => { s.el.classList.add('has-clip'); }, { once: true });
         v.addEventListener('loadeddata', () => { try { v.pause(); } catch { /* best effort */ } if (userReady) primeVideo(v); });
         s.el.appendChild(v); s.video = v; s.hasClip = true;
-        if (config.preloadAll) { const next = SEGMENTS.find(x => !x.loading && x.clip); if (next) loadClip(next); }
-      }).catch(() => { s.loading = false; });
+      })
+      .catch(() => { if (!ctrl.signal.aborted) s.fails = (s.fails || 0) + 1; })
+      .finally(() => { if (inflight === job) inflight = null; pump(); });
   }
 
   function read() {
@@ -250,7 +278,6 @@ export function mountLetsScroll(container, config) {
 
     for (let i = 0; i < NSEG; i++) {
       const s = SEGMENTS[i];
-      if (y > s.start - LOOKAHEAD * vh && y < s.end + LOOKAHEAD * vh) loadClip(s);
       const local = clamp((y - s.start) / (s.end - s.start), 0, 1);
       s.target = s.linger ? lingerEase(local, s.linger) : local;
       let outside = 0;
@@ -263,6 +290,7 @@ export function mountLetsScroll(container, config) {
         s.img.style.transform = `translateX(${stageX - 2}vw) scale(${sc.toFixed(3)})`;
       }
     }
+    pump();
 
     for (let i = 0; i < N; i++) {
       const seg = SECTIONS[i]._seg;
@@ -357,6 +385,7 @@ export function mountLetsScroll(container, config) {
   return function destroy() {
     alive = false;
     ac.abort();
+    if (inflight) inflight.ctrl.abort();
     SEGMENTS.forEach(s => { if (s.video) { try { s.video.pause(); s.video.removeAttribute('src'); s.video.load(); } catch { /* best effort */ } } });
     blobUrls.forEach(u => URL.revokeObjectURL(u));
     container.replaceChildren();

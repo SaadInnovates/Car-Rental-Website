@@ -63,9 +63,10 @@ const SECTIONS = [
 
 // A mouse wheel moves ~100px a notch, far less than a finger flick, so on desktop each scene gets
 // less scroll, the video catches up with the scroll faster, and the next clips load in the background
-// (otherwise a quick scroll lands on a still photo). Phones keep the original pacing.
+// (otherwise a quick scroll lands on a still photo). Phones keep the original pacing. Both fetch the
+// remaining clips in the background, nearest first and one at a time (see letsScroll.js).
 const isDesktop = () => window.matchMedia("(min-width: 861px) and (hover: hover) and (pointer: fine)").matches;
-const PHONE = { diveScroll: 1.2 };
+const PHONE = { diveScroll: 1.2, preloadAll: true };
 const DESKTOP = { diveScroll: 0.85, ease: 0.32, lookahead: 2.5, preloadAll: true };
 
 const HomeFilm = () => {
